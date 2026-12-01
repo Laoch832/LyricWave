@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = "Laoch832/LyricWave"
@@ -215,6 +216,24 @@ def sign(folder, output):
     print(f"Verified fixed release signature: {apk.name}")
 
 
+def wait_for_created_draft(tag, commit):
+    # GitHub may acknowledge draft creation before it appears in the release listing.
+    for attempt in range(10):
+        pages = json.loads(run(["gh", "api", "--paginate", "--slurp",
+                                f"repos/{REPOSITORY}/releases?per_page=100"]))
+        for page in pages:
+            for release in page:
+                if release["tag_name"] != tag:
+                    continue
+                validate_identity(release["author"])
+                if not release["draft"] or release["prerelease"] or release["target_commitish"] != commit:
+                    raise ValueError("Created release does not match the expected stable draft and commit")
+                return release
+        if attempt < 9:
+            time.sleep(2)
+    raise ValueError("Created draft is not visible yet; verify it before completing publication")
+
+
 def publish(folder):
     source, commit = context()
     data = json.loads((folder / "build-metadata.json").read_text())
@@ -262,12 +281,15 @@ def publish(folder):
             "--repo", REPOSITORY, "--target", commit, "--title", f"澜音 LyricWave {name}",
             "--notes-file", str(folder / "RELEASE_NOTES.md"), "--draft"]
     subprocess.run(args, check=True)
-    pages = json.loads(run(["gh", "api", "--paginate", "--slurp", f"repos/{REPOSITORY}/releases?per_page=100"]))
-    release = next(release for page in pages for release in page if release["tag_name"] == tag)
-    if release["author"]["login"] != OWNER or release["author"]["id"] != OWNER_ID:
-        raise ValueError("Unexpected release author; release remains a draft")
-    subprocess.run(["gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", "--prerelease=false", "--latest"], check=True)
-    url = release["html_url"]
+    release = wait_for_created_draft(tag, commit)
+    published = json.loads(run(["gh", "api", "--method", "PATCH",
+                                f"repos/{REPOSITORY}/releases/{release['id']}",
+                                "-F", "draft=false", "-F", "prerelease=false", "-f", "make_latest=true"]))
+    validate_identity(published["author"])
+    if (published["draft"] or published["prerelease"] or published["tag_name"] != tag
+            or published["target_commitish"] != commit):
+        raise ValueError("Published release has an unexpected status, tag or commit")
+    url = published["html_url"]
     print(url)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

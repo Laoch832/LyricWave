@@ -562,3 +562,11 @@ Day3（11-11）继续验收完整保存→恢复→编辑→原生中继流程�
 - 首轮封面测试确认 PNG 写入后，Robolectric 的普通 Activity 队列仍留有已经从结果队列读取的系统选择器。测试分别核对两个队列，随后确认未启动任何分享 Activity。发布等待这一更正提交的完整检查。
 - [首轮 Android CI](https://github.com/Laoch832/LyricWave/actions/runs/46554355064) 在测试 SDK 预取收到 Maven Central HTTP 429。加入 Maven Central 镜像和备用地址，所有来源继续核对同一组固定 SHA-256。
 - [第二轮 Android CI](https://github.com/Laoch832/LyricWave/actions/runs/46554753967) 成功预取 SDK，完整应用测试发现旧 HLE 结构断言仍检查被替换的无锁列表名。结构测试改为验证新队列的容量限制、动态优先级、分配和归还调用，保留宿主并发行为测试。
+
+#### 1.7.18 正式交付核验
+
+- 正式源码 [79a17e7103abf7a305e9e33b414ab2cffc57be8f](https://github.com/Laoch832/LyricWave/commit/79a17e7103abf7a305e9e33b414ab2cffc57be8f)，版本 1.7.18/150，以 Laoch832/173591322 快进推送 main。通知续传、封面保存两项完整流程及四个确认的用户缺陷随包交付。
+- 本地核心 498、应用 360、Apple Music 宿主 513 项单测通过。架构检查、12 个精确配置/799 个目标、每版实际宿主 APK 730 项、35 项发布前 Python 检查和工作流语法通过。精确发布 SHA 的 [Android CI](https://github.com/Laoch832/LyricWave/actions/runs/46555529048)、[网站 CI](https://github.com/Laoch832/LyricWave/actions/runs/46555544062) 和 Vercel 成功，含全量测试、Lint、Debug/Release APK 构建及固定签名。
+- 同一 SHA 的 [发布工作流](https://github.com/Laoch832/LyricWave/actions/runs/46556487517) 完成全部构建和固定签名。发布作业验证下载的签名归档 SHA-256 为 `2061fd24fb167ffad16af7a6a3d3b690a20f7ad850732cae461691d85f4c5e53`，随后成功创建草稿并上传全部五个附件。立刻查询时 GitHub 尚未返回新草稿，作业以 StopIteration 结束。草稿可见后，用同一已核验个人账号下载全部附件，确认 GitHub 记录的五个 SHA-256、APK 固定签名和构建元数据，再对原草稿执行公开发布。发布后重新下载的附件与草稿逐字节一致。执行环境无法直接下载 Actions 归档，构建来源依据同次签名及发布作业的归档摘要核验、构建元数据和实包签名。发布脚本增加有界等待和草稿状态、作者、目标提交核验，保留既有版本拒绝覆盖策略。36 项 Python 检查和工作流语法通过。
+- [Release v1.7.18](https://github.com/Laoch832/LyricWave/releases/tag/v1.7.18) 为最新正式版，作者 Laoch832/173591322，`draft=false`、`prerelease=false`，标签和目标提交为上述 SHA。APK 12379265 bytes，SHA-256 为 `14f4d41fa620112f7efde947fba6a92c1eb0c38cca0bb2e4e81956b251263ed4`，v2/v3 签名有效，证书 SHA-256 为固定值 `4ec2f441139585083e476b596a503db7e6c459ec1ca1d9bcf59d815b6981da53`。应用 ID、版本、证书、更新清单和 .apk 下载标头均吻合，[客户端更新源站](https://originlw.canz-monkey.cn/api/v1/client-update) 返回同一资产及哈希。
+- 未连接真机。实际通知操作、系统文件选择器、Apple Music 资料库画面、DexKit、DRM 偶发无声、网易云及朋友圈最终卡片继续待验收。

@@ -82,6 +82,18 @@ class ReleasePolicyTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     RELEASE.plan()
 
+    def test_new_draft_can_take_time_to_appear(self):
+        draft = dict(tag_name="v1.7.18", target_commitish=self.commit,
+                     draft=True, prerelease=False, author=dict(login="Laoch832", id=173591322, type="User"))
+        with mock.patch.object(RELEASE, "run", side_effect=["[[]]", json.dumps([[draft]])]) as api, \
+                mock.patch.object(RELEASE.time, "sleep") as wait:
+            self.assertEqual(draft, RELEASE.wait_for_created_draft("v1.7.18", self.commit))
+        self.assertEqual(2, api.call_count)
+        wait.assert_called_once_with(2)
+        with mock.patch.object(RELEASE, "run", return_value=json.dumps([[dict(draft, draft=False)]])):
+            with self.assertRaises(ValueError):
+                RELEASE.wait_for_created_draft("v1.7.18", self.commit)
+
     def test_new_publications_are_stable_only(self):
         RELEASE.require_stable("1.7.0")
         for name in ("1.7.0-beta.1", "1.7.0-rc.1", "1.7.0-custom.1"):
