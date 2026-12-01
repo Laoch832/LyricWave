@@ -117,6 +117,7 @@ class MomentsShareActivityTest {
             val picker = shadowOf(activity).nextStartedActivityForResult
             assertEquals(Intent.ACTION_CREATE_DOCUMENT, picker.intent.action)
             assertEquals("image/png", picker.intent.type)
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, shadowOf(activity).nextStartedActivity.action)
             val destination = android.net.Uri.parse("content://test.documents/cover")
             val output = java.io.ByteArrayOutputStream()
             shadowOf(activity.contentResolver).registerOutputStream(destination, output)
