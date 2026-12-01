@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
@@ -35,7 +37,23 @@ class MomentsShareActivity : Activity() {
         setContentView(panel.buildView(savedInstanceState))
     }
     override fun onSaveInstanceState(outState: Bundle) { panel.saveState(outState); super.onSaveInstanceState(outState) }
+    @Deprecated("Handles the system document picker result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SAVE_COVER_REQUEST) panel.finishCoverExport(data?.data.takeIf { resultCode == RESULT_OK })
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun chooseCoverDestination() {
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("image/png").putExtra(Intent.EXTRA_TITLE, "LyricWave-cover.png"), SAVE_COVER_REQUEST)
+    }
+
     override fun onDestroy() { panel.close(); super.onDestroy() }
+
+    companion object {
+        internal const val SAVE_COVER_REQUEST = 8021
+    }
 }
 
 private class MomentsSharePanel(private val owner: MomentsShareActivity, private val intent: Intent,
@@ -58,11 +76,14 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
     private var artworkUrl: String? = null
     private var helpPopup: PopupWindow? = null
     private var coverDialog: android.app.AlertDialog? = null
+    private var pendingCoverUrl: String? = null
+    private var pendingCoverBitmap: Bitmap? = null
     private val metadataExecutor = Executors.newSingleThreadExecutor { Thread(it, "LyricWave-share-metadata").apply { isDaemon = true } }
     internal var metadataResolver: (String) -> MomentsSongMetadata? = AppleSongMetadataLookup()::lookup
     private lateinit var titleInput: EditText
     private lateinit var artistInput: EditText
     fun buildView(savedInstanceState: Bundle?): android.view.View {
+        pendingCoverUrl = MomentsSongMetadata.artwork(savedInstanceState?.getString("pending_cover_export"))
         val originalUrl = Contract.extract(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty())
         chinaStorefront = savedInstanceState?.getBoolean(Contract.CHINA_STOREFRONT)
             ?: intent.getBooleanExtra(Contract.CHINA_STOREFRONT, false)
@@ -255,6 +276,7 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
             .setTitle(ModuleText.SHARE_PREVIEW_COVER.text())
             .setView(content)
             .setPositiveButton(ModuleText.CLOSE.text(), null)
+            .setNeutralButton(ModuleText.SHARE_SAVE_COVER.text(), null)
             .create()
         coverDialog = dialog
         val request = metadataExecutor.submit {
@@ -267,6 +289,21 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
                     status.visibility = android.view.View.GONE
                     image.setImageBitmap(bitmap)
                     image.visibility = android.view.View.VISIBLE
+                    dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).apply {
+                        isEnabled = pendingCoverUrl == null
+                        setOnClickListener {
+                            pendingCoverUrl = url
+                            pendingCoverBitmap = bitmap
+                            runCatching { owner.chooseCoverDestination() }.onSuccess {
+                                dialog.dismiss()
+                            }.onFailure {
+                                pendingCoverUrl = null
+                                pendingCoverBitmap = null
+                                status.visibility = android.view.View.VISIBLE
+                                status.text = ModuleText.SHARE_SAVE_COVER_FAILED.text()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -275,6 +312,30 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
             if (coverDialog === dialog) coverDialog = null
         }
         dialog.show()
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).isEnabled = false
+    }
+
+    fun finishCoverExport(destination: Uri?) {
+        val url = pendingCoverUrl ?: return
+        val preview = pendingCoverBitmap
+        pendingCoverUrl = null
+        pendingCoverBitmap = null
+        if (destination?.scheme != "content") return
+        metadataExecutor.execute {
+            val saved = runCatching {
+                val bitmap = preview ?: coverLoader(url) ?: return@runCatching false
+                if (Thread.currentThread().isInterrupted) return@runCatching false
+                contentResolver.openOutputStream(destination, "wt")?.use {
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                } ?: false
+            }.getOrDefault(false)
+            handler.post {
+                if (!isDestroyed && !isFinishing) {
+                    val message = if (saved) ModuleText.SHARE_COVER_SAVED else ModuleText.SHARE_SAVE_COVER_FAILED
+                    Toast.makeText(owner, message.text(), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun showHelp(anchor: android.view.View) {
@@ -406,6 +467,7 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
         }
     }
     fun saveState(outState: Bundle) {
+        outState.putString("pending_cover_export", pendingCoverUrl)
         outState.putBoolean(Contract.CHINA_STOREFRONT, chinaStorefront)
         outState.putString(Contract.ARTWORK, artworkUrl)
         outState.putString(Contract.TITLE, titleInput.text.toString())

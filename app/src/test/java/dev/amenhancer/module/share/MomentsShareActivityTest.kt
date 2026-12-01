@@ -111,7 +111,23 @@ class MomentsShareActivityTest {
             assertTrue(views(dialog.window!!.decorView).filterIsInstance<android.widget.ImageView>()
                 .any { it.drawable is android.graphics.drawable.BitmapDrawable && it.visibility == View.VISIBLE })
             assertNull(shadowOf(activity).nextStartedActivity)
-            dialog.dismiss()
+            val save = dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
+            assertTrue(save.isEnabled)
+            save.performClick()
+            val picker = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, picker.intent.action)
+            assertEquals("image/png", picker.intent.type)
+            val destination = android.net.Uri.parse("content://test.documents/cover")
+            val output = java.io.ByteArrayOutputStream()
+            shadowOf(activity.contentResolver).registerOutputStream(destination, output)
+            shadowOf(activity).receiveResult(picker.intent, android.app.Activity.RESULT_OK, Intent().setData(destination))
+            for (attempt in 0 until 200) {
+                shadowOf(Looper.getMainLooper()).idle()
+                if (output.size() > 0) break
+                Thread.sleep(10)
+            }
+            assertTrue(output.size() > 0)
+            assertNull(shadowOf(activity).nextStartedActivity)
             assertTrue(openButton().isEnabled)
         } finally { controller.pause().stop().destroy() }
     }

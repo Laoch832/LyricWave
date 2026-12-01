@@ -127,12 +127,30 @@ class BackgroundDownloadTest {
                 File(directory, "resumed-test.apk").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
             }
             service.verifyFile = { _, _ -> }
-            val next = UpdateTransfer.issue(asset.id, 1, true, resumable = true)
-            service.onStartCommand(Intent(service, UpdateDownloadService::class.java).setAction("begin").putExtra("ticket", next), 0, 3)
+            val resume = service.notification().actions.single { it.title == ModuleText.UPDATE_CONTINUE.text() }
+            val resumeIntent = shadowOf(resume.actionIntent).savedIntent
+            assertEquals("resume", resumeIntent.action)
+            service.onStartCommand(resumeIntent, 0, 3)
             waitUntil { UpdateTransfer.state.phase == DownloadPhase.VERIFIED }
+            assertNull(UpdateTransfer.restorePausedRequest(service, resumeIntent.getStringExtra("ticket").orEmpty()))
         } finally {
             controller.destroy()
         }
+    }
+
+    @Test fun `stale notification action keeps its original control ticket`() {
+        val app = RuntimeEnvironment.getApplication()
+        val previous = UpdateTransfer.controlAction(app, "cancel", "previous")
+        val current = UpdateTransfer.controlAction(app, "cancel", "current")
+        assertNotEquals(previous, current)
+        assertEquals("previous", shadowOf(previous).savedIntent.getStringExtra("ticket"))
+        assertEquals("current", shadowOf(current).savedIntent.getStringExtra("ticket"))
+    }
+
+    @Test fun `opening a new update is not blocked by an unrelated paused asset`() {
+        assertTrue(dev.amenhancer.module.ui.shouldBeginEmbeddedDownload(42, "PAUSED", 41))
+        assertFalse(dev.amenhancer.module.ui.shouldBeginEmbeddedDownload(42, "PAUSED", 42))
+        assertFalse(dev.amenhancer.module.ui.shouldBeginEmbeddedDownload(42, "DOWNLOADING", 41))
     }
 
     @Test fun `foreground timeout leaves a retryable failure with no active controls`() {

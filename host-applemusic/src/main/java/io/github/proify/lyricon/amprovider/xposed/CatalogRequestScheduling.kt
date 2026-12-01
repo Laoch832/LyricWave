@@ -43,7 +43,6 @@ import io.github.proify.lyricon.amprovider.xposed.AppleInternalCatalogResolver.C
 import io.github.proify.lyricon.amprovider.xposed.AppleInternalCatalogResolver.Companion.LOCALIZED_BATCH_SIZE
 import io.github.proify.lyricon.amprovider.xposed.AppleInternalCatalogResolver.Companion.MAX_LOCALIZED_BATCHES_RUNNING
 import io.github.proify.lyricon.amprovider.xposed.AppleInternalCatalogResolver.Companion.MAX_BACKGROUND_LOCALIZED_BATCHES_RUNNING
-import io.github.proify.lyricon.amprovider.xposed.AppleInternalCatalogResolver.Companion.MAX_LOCKED_ISRC_FALLBACK_RUNNING
 import io.github.proify.lyricon.amprovider.xposed.AppleInternalCatalogResolver.Companion.LOCALIZED_BATCH_DELAY_MS
 import io.github.proify.lyricon.amprovider.xposed.AppleInternalCatalogResolver.Companion.ORIGINAL_ENTITY_BATCH_SIZE
 import io.github.proify.lyricon.amprovider.xposed.AppleInternalCatalogResolver.Companion.MAX_ORIGINAL_ENTITY_BATCHES_RUNNING
@@ -393,43 +392,23 @@ internal fun AppleInternalCatalogResolver.enqueueLockedIsrcFallback(
         request: LocalizedRequest,
         onResolved: (resolvedLookupId: String?, alias: Alias?) -> Unit,
     ) {
-        lockedIsrcFallbackPending += LockedIsrcFallbackTask(
-            request = request,
-            onResolved = onResolved,
-        )
+        lockedIsrcFallbacks.enqueue(LockedIsrcFallbackTask(request, onResolved))
         scheduleLockedIsrcFallbacks()
     }
 
 
 internal fun AppleInternalCatalogResolver.scheduleLockedIsrcFallbacks() {
-        while (
-            lockedIsrcFallbackRunning < MAX_LOCKED_ISRC_FALLBACK_RUNNING &&
-                lockedIsrcFallbackPending.isNotEmpty()
-        ) {
-            val task = nextLockedIsrcFallbackTask() ?: break
-            lockedIsrcFallbackRunning += 1
-            resolveLocalizedRequestByLockedIsrc(task.request) { resolvedLookupId, alias ->
-                lockedIsrcFallbackRunning = (lockedIsrcFallbackRunning - 1).coerceAtLeast(0)
-                task.onResolved(resolvedLookupId, alias)
-                scheduleLockedIsrcFallbacks()
-            }
-        }
-    }
-
-    /**
-     * Selects the highest effective priority at dispatch time.  The effective value is read from
-     * [requestPriorityByMediaId], so a visible-page promotion or a request-scope update also
-     * reorders tasks that are already waiting in this fallback queue.  Equal priorities retain
-     * insertion order to avoid unnecessary churn.
-     */
-
-internal fun AppleInternalCatalogResolver.nextLockedIsrcFallbackTask(): LockedIsrcFallbackTask? {
-        val priorities = lockedIsrcFallbackPending.map { task ->
+    while (true) {
+        val task = lockedIsrcFallbacks.reserve { task ->
             currentRequestPriority(task.request.mediaId, task.request.priority)
+        } ?: return
+        resolveLocalizedRequestByLockedIsrc(task.request) { resolvedLookupId, alias ->
+            lockedIsrcFallbacks.complete()
+            task.onResolved(resolvedLookupId, alias)
+            scheduleLockedIsrcFallbacks()
         }
-        val index = selectNextRequestIndex(priorities) ?: return null
-        return lockedIsrcFallbackPending.removeAt(index)
     }
+}
 
     /**
      * Resolves a fixed-region song missed by the ID batch through the same identity/ISRC fallback

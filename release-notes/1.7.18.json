@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "versionName": "1.7.18",
+  "summary": "可从通知直接继续更新，也可将分享封面保存为图片。",
+  "changes": [
+    {
+      "type": "feature",
+      "title": "在通知中继续下载",
+      "description": "开启断点续传后，可从暂停通知继续原来的更新，无需先打开下载页。继续下载时仍会校验分段和安装包。"
+    },
+    {
+      "type": "feature",
+      "title": "保存歌曲封面",
+      "description": "在分享封面预览中选择保存图片，将 PNG 保存到系统文件选择器指定的位置。"
+    },
+    {
+      "type": "fix",
+      "title": "修正 Apple Music 资料库绑定",
+      "description": "修正 Apple Music 7.0.2 和 7.0.3 的资料库控件刷新方法映射。"
+    },
+    {
+      "type": "fix",
+      "title": "避免歌曲匹配请求并发失败",
+      "description": "在同一队列中协调歌曲匹配请求的排序、领取与完成。"
+    },
+    {
+      "type": "fix",
+      "title": "区分新旧下载通知操作",
+      "description": "旧通知的暂停或取消操作仅作用于它对应的下载。"
+    },
+    {
+      "type": "fix",
+      "title": "进入正确版本的下载",
+      "description": "查看另一个更新版本时会启动对应的新下载。"
+    }
+  ],
+  "notes": [
+    "宿主资料库显示、系统通知和封面文件选择器仍需真机验收。"
+  ]
+}

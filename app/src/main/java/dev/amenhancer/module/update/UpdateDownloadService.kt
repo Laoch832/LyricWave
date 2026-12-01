@@ -47,7 +47,8 @@ class UpdateDownloadService : Service() {
             }
             return START_NOT_STICKY
         }
-        val request = UpdateTransfer.take(ticket)
+        val request = if (action == "resume") UpdateTransfer.restorePausedRequest(this, ticket)
+            else UpdateTransfer.take(ticket)
         if (request == null) { if (!running) stopSelf(startId); return START_NOT_STICKY }
         if (running) return START_NOT_STICKY
         val cancellation = UpdateDownloadCancellation()
@@ -55,8 +56,9 @@ class UpdateDownloadService : Service() {
         UpdateTransfer.pausable = request.resumable
         paused = false
         running = true
-        if (request.id != UpdateTransfer.assetId) UpdateTransfer.clearPause(this)
-        UpdateTransfer.controlToken = ticket; UpdateTransfer.assetId = request.id
+        if (action != "resume" && request.id != UpdateTransfer.assetId) UpdateTransfer.clearPause(this)
+        UpdateTransfer.controlToken = if (action == "resume") java.util.UUID.randomUUID().toString() else ticket
+        UpdateTransfer.assetId = request.id
         transferRateSampler = UpdateTransferRateSampler(); measuredRate = UpdateTransferRate()
         UpdateTransfer.file = null; UpdateTransfer.build = null
         UpdateTransfer.state = DownloadState(DownloadPhase.CHECKING)
@@ -179,6 +181,11 @@ class UpdateDownloadService : Service() {
                 .addAction(Notification.Action.Builder(null, ModuleText.UPDATE_INSTALL.text(), install).build())
         } else {
             launch?.let { builder.setContentIntent(PendingIntent.getActivity(this, 1, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) }
+            if (state.phase == DownloadPhase.PAUSED) {
+                UpdateTransfer.resumeAction(this)?.let {
+                    builder.addAction(Notification.Action.Builder(null, ModuleText.UPDATE_CONTINUE.text(), it).build())
+                }
+            }
         }
         if (state.phase == DownloadPhase.DOWNLOADING) {
             val speed = measuredRate.bytesPerSecond
@@ -190,13 +197,10 @@ class UpdateDownloadService : Service() {
         }
         if (active) {
             builder.setProgress(100, percent, state.total == 0L)
-            val cancel = PendingIntent.getService(this, 2, Intent(this, UpdateDownloadService::class.java).setAction("cancel")
-                .putExtra("ticket", UpdateTransfer.controlToken), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val cancel = UpdateTransfer.controlAction(this, "cancel", UpdateTransfer.controlToken)
             builder.addAction(Notification.Action.Builder(null, ModuleText.UPDATE_CANCEL.text(), cancel).build())
             if (UpdateTransfer.pausable && state.phase == DownloadPhase.DOWNLOADING) {
-                val pause = PendingIntent.getService(this, 5, Intent(this, UpdateDownloadService::class.java)
-                    .setAction("pause").putExtra("ticket", UpdateTransfer.controlToken),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                val pause = UpdateTransfer.controlAction(this, "pause", UpdateTransfer.controlToken)
                 builder.addAction(Notification.Action.Builder(null, ModuleText.UPDATE_PAUSE.text(), pause).build())
             }
             if (Build.VERSION.SDK_INT >= 36) {

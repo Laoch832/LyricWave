@@ -114,8 +114,7 @@ internal class AppleInternalCatalogResolver(
      * Fixed-region ID misses use a two-step identity/ISRC chain.  Keep that chain behind its own
      * small queue so a 50-item localized batch cannot turn into 50 simultaneous host requests.
      */
-    internal val lockedIsrcFallbackPending = mutableListOf<LockedIsrcFallbackTask>()
-    internal var lockedIsrcFallbackRunning = 0
+    internal val lockedIsrcFallbacks = LockedIsrcFallbackQueue<LockedIsrcFallbackTask>(MAX_LOCKED_ISRC_FALLBACK_RUNNING)
     internal val requestPriorityByMediaId =
         object : LinkedHashMap<String, RequestPriority>(256, 0.75f, true) {
             override fun removeEldestEntry(

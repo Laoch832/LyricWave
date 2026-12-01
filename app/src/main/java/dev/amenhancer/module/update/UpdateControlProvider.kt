@@ -68,9 +68,7 @@ class UpdateControlProvider : ContentProvider() {
                 Bundle().apply { putParcelable("action", PendingIntent.getForegroundService(app, ticket.hashCode(), action, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE)) }
             }
             "cancel", "pause" -> Bundle().apply {
-                val token = UpdateTransfer.controlToken
-                putParcelable("action", PendingIntent.getService(app, if (method == "pause") 5 else 2, Intent(app, UpdateDownloadService::class.java)
-                    .setAction(method).putExtra("ticket", token), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                putParcelable("action", UpdateTransfer.controlAction(app, method, UpdateTransfer.controlToken))
             }
             "install" -> {
                 val file = UpdateTransfer.file ?: throw IllegalStateException("No verified update")
@@ -128,12 +126,36 @@ internal object UpdateTransfer {
     }
     fun recordPause(context: Context, request: TransferRequest, official: Boolean) {
         context.getSharedPreferences("lyricwave_verified_download", Context.MODE_PRIVATE).edit()
-            .putLong("paused_asset", request.id).putBoolean("paused_official", official).apply()
+            .putLong("paused_asset", request.id).putBoolean("paused_official", official)
+            .putInt("paused_connections", request.connections).putString("paused_ticket", UUID.randomUUID().toString()).apply()
     }
 
     fun clearPause(context: Context) {
         context.getSharedPreferences("lyricwave_verified_download", Context.MODE_PRIVATE).edit()
-            .remove("paused_asset").remove("paused_official").apply()
+            .remove("paused_asset").remove("paused_official").remove("paused_connections").remove("paused_ticket").apply()
+    }
+
+    fun controlAction(context: Context, action: String, ticket: String): PendingIntent =
+        PendingIntent.getService(context, 0, Intent(context, UpdateDownloadService::class.java)
+            .setAction(action).setData(Uri.parse("lyricwave-transfer:/$ticket")).putExtra("ticket", ticket),
+            PendingIntent.FLAG_IMMUTABLE)
+
+    fun resumeAction(context: Context): PendingIntent? {
+        val storage = context.getSharedPreferences("lyricwave_verified_download", Context.MODE_PRIVATE)
+        val ticket = storage.getString("paused_ticket", null) ?: return null
+        return PendingIntent.getForegroundService(context, 0, Intent(context, UpdateDownloadService::class.java)
+            .setAction("resume").setData(Uri.parse("lyricwave-transfer:/$ticket")).putExtra("ticket", ticket),
+            PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    fun restorePausedRequest(context: Context, ticket: String): TransferRequest? {
+        if (ticket.isBlank()) return null
+        val storage = context.getSharedPreferences("lyricwave_verified_download", Context.MODE_PRIVATE)
+        if (storage.getString("paused_ticket", null) != ticket) return null
+        val asset = storage.getLong("paused_asset", -1)
+        if (asset <= 0) return null
+        return TransferRequest(asset, storage.getInt("paused_connections", 8).coerceIn(1, 128),
+            storage.getBoolean("paused_official", false))
     }
 
     fun restore(context: Context) {
@@ -142,7 +164,8 @@ internal object UpdateTransfer {
         val pausedAsset = storage.getLong("paused_asset", -1)
         if (pausedAsset > 0) {
             assetId = pausedAsset
-            state = DownloadState(DownloadPhase.PAUSED, official = storage.getBoolean("paused_official", false))
+            state = DownloadState(DownloadPhase.PAUSED, connections = storage.getInt("paused_connections", 8).coerceIn(1, 128),
+                official = storage.getBoolean("paused_official", false))
             return
         }
         runCatching {

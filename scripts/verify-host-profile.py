@@ -609,6 +609,18 @@ def main():
             checks += verify_artist_compose_contract(document, classes, failures)
             checks += verify_lyric_blur_contract(document, classes, failures)
             checks += verify_lyric_result_submission(document, classes, failures)
+            if actual_code in (1624, 1626):
+                binding = next(target for target in document["hookTargets"]["DATA_BINDING_RUNTIME_CLASSES"]
+                               if target["runtimeMemberNames"]["DATA_BINDING_RUNTIME_ROLE"] == "binding")
+                names = binding["runtimeMemberNames"]
+                methods = classes.get("L" + binding["className"].replace(".", "/") + ";", {}).get("method_access", {})
+                invalidate = names["DATA_BINDING_INVALIDATE_METHOD"] + "()V"
+                execute = names["DATA_BINDING_EXECUTE_METHOD"] + "()V"
+                for signature, abstract in [(invalidate, True), (execute, False)]:
+                    checks += 1
+                    flags = methods.get(signature, 0)
+                    if not flags & 1 or flags & 8 or bool(flags & 0x400) != abstract:
+                        failures.append(f"invalid exact Data Binding contract: {signature}")
             def descriptor(name):
                 primitive = {'void':'V','int':'I','long':'J','float':'F','boolean':'Z',
                              'double':'D','byte':'B','short':'S','char':'C'}

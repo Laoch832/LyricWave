@@ -32,6 +32,10 @@ internal suspend fun updateTransferCommand(context: Context, method: String, ext
       catch (error: Exception) { throw ModuleControlException(moduleControlFailure(error), error) }
 }
 
+internal fun shouldBeginEmbeddedDownload(requestedAsset: Long, phase: String, existingAsset: Long): Boolean =
+    requestedAsset > 0 && phase !in listOf("CHECKING", "DOWNLOADING") &&
+        (requestedAsset != existingAsset || phase !in listOf("PAUSED", "VERIFIED"))
+
 /** This dialog lives in Apple Music; only the bounded transfer/notification service runs in the module UID. */
 internal fun EmbeddedSettingsHost.showEmbeddedDownloadPanel(activity: Activity, assetId: Long = -1, official: Boolean = false) {
     showEmbeddedMiuixDialog(activity, localizedText(ModuleText.UPDATE_DOWNLOADER)) { dismiss ->
@@ -90,8 +94,7 @@ internal fun EmbeddedSettingsHost.showEmbeddedDownloadPanel(activity: Activity, 
             runCatching { updateTransferCommand(activity, "status") }.onSuccess { existing ->
                 snapshot = existing
                 val current = existing.getString("phase", "READY")
-                if (assetId > 0 && current !in listOf("CHECKING", "DOWNLOADING", "PAUSED") &&
-                    (current != "VERIFIED" || existing.getLong("asset_id", -1) != assetId)) command("begin")
+                if (shouldBeginEmbeddedDownload(assetId, current, existing.getLong("asset_id", -1))) command("begin")
             }.onFailure {
                 if (it is kotlinx.coroutines.CancellationException) throw it
                 pollFailure = moduleControlFailure(it); dev.amenhancer.module.feedback.FeedbackRuntime.record("download", it)
