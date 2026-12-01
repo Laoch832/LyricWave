@@ -99,8 +99,7 @@ class HleMetadataIntegrationStructuralTest {
         )
         assertTrue(resolver.contains("resolveLocalizedRequestByLockedIsrc"))
         assertTrue(resolver.contains("enqueueLockedIsrcFallback"))
-        assertTrue(resolver.contains("lockedIsrcFallbackPending"))
-        assertTrue(resolver.contains("MAX_LOCKED_ISRC_FALLBACK_RUNNING"))
+        assertTrue(resolver.contains("LockedIsrcFallbackQueue<LockedIsrcFallbackTask>(MAX_LOCKED_ISRC_FALLBACK_RUNNING)"))
         assertTrue(resolver.contains("resolveCatalogIdentity(identityId, emptyList())"))
         assertTrue(resolver.contains("queryByIsrc("))
         assertTrue(resolver.contains("storefrontOverride = request.storefront"))
@@ -113,7 +112,12 @@ class HleMetadataIntegrationStructuralTest {
             .substringAfter("private fun scheduleLockedIsrcFallbacks")
             .substringBefore("private fun resolveLocalizedRequestByLockedIsrc")
         assertTrue(fallbackScheduler.contains("currentRequestPriority(task.request.mediaId"))
-        assertTrue(fallbackScheduler.contains("selectNextRequestIndex(priorities)"))
+        assertTrue(fallbackScheduler.contains("lockedIsrcFallbacks.reserve"))
+        assertTrue(fallbackScheduler.contains("lockedIsrcFallbacks.complete()"))
+        val queue = source(
+            "host-applemusic/src/main/java/io/github/proify/lyricon/amprovider/xposed/LockedIsrcFallbackQueue.kt",
+        )
+        assertTrue(queue.contains("selectNextRequestIndex(pending.map(priority))"))
         val priorityUpdate = resolver
             .substringAfter("private fun updatePendingRequestPriorities")
             .substringBefore("private fun currentScopedPriority")

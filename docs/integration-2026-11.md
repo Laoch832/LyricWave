@@ -561,3 +561,4 @@ Day3（11-11）继续验收完整保存→恢复→编辑→原生中继流程�
 - 针对此前两轮 Android CI 的 Robolectric 测试 SDK 下载 I/O 失败，预取固定版本并核对 Maven Central SHA-256 后供测试离线使用。构建可靠性变更未计入用户缺陷数量。
 - 首轮封面测试确认 PNG 写入后，Robolectric 的普通 Activity 队列仍留有已经从结果队列读取的系统选择器。测试分别核对两个队列，随后确认未启动任何分享 Activity。发布等待这一更正提交的完整检查。
 - [首轮 Android CI](https://github.com/Laoch832/LyricWave/actions/runs/46554355064) 在测试 SDK 预取收到 Maven Central HTTP 429。加入 Maven Central 镜像和备用地址，所有来源继续核对同一组固定 SHA-256。
+- [第二轮 Android CI](https://github.com/Laoch832/LyricWave/actions/runs/46554753967) 成功预取 SDK，完整应用测试发现旧 HLE 结构断言仍检查被替换的无锁列表名。结构测试改为验证新队列的容量限制、动态优先级、分配和归还调用，保留宿主并发行为测试。
