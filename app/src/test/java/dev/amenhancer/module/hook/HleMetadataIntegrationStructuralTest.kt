@@ -105,12 +105,12 @@ class HleMetadataIntegrationStructuralTest {
         assertTrue(resolver.contains("storefrontOverride = request.storefront"))
         val batchCompletion = resolver
             .substringAfter("matches.forEach")
-            .substringBefore("private fun enqueueLockedIsrcFallback")
+            .substringBefore("fun AppleInternalCatalogResolver.enqueueLockedIsrcFallback")
         assertTrue(batchCompletion.contains("enqueueLockedIsrcFallback(request)"))
         assertFalse(batchCompletion.contains("resolveLocalizedRequestByLockedIsrc(request)"))
         val fallbackScheduler = resolver
-            .substringAfter("private fun scheduleLockedIsrcFallbacks")
-            .substringBefore("private fun resolveLocalizedRequestByLockedIsrc")
+            .substringAfter("fun AppleInternalCatalogResolver.scheduleLockedIsrcFallbacks")
+            .substringBefore("fun AppleInternalCatalogResolver.scheduleLocalizedBatchIfCapacity")
         assertTrue(fallbackScheduler.contains("currentRequestPriority(task.request.mediaId"))
         assertTrue(fallbackScheduler.contains("lockedIsrcFallbacks.reserve"))
         assertTrue(fallbackScheduler.contains("lockedIsrcFallbacks.complete()"))
@@ -119,8 +119,8 @@ class HleMetadataIntegrationStructuralTest {
         )
         assertTrue(queue.contains("selectNextRequestIndex(pending.map(priority))"))
         val priorityUpdate = resolver
-            .substringAfter("private fun updatePendingRequestPriorities")
-            .substringBefore("private fun currentScopedPriority")
+            .substringAfter("fun AppleInternalCatalogResolver.updatePendingRequestPriorities")
+            .substringBefore("fun AppleInternalCatalogResolver.currentScopedPriority")
         assertTrue(priorityUpdate.contains("scheduleLockedIsrcFallbacks()"))
     }
 
