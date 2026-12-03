@@ -74,7 +74,8 @@ data class ModuleSettings(
     val lyricsLightweightMode: Boolean = false,
     val lyricsTypography: LyricsTypographyOverrides = LyricsTypographyOverrides(),
     val cjkKaraokeAnimationEnabled: Boolean = true,
-    val lyricEffectsOptimizationEnabled: Boolean = true,
+    val lyricsPronunciationEnabled: Boolean = true,
+    val lyricEffectsOptimizationEnabled: Boolean = false,
     val navigationCompensationEnabled: Boolean = false,
     /** Restores native Data settings and the app's cellular availability predicate. */
     val forceCellularDataEntryEnabled: Boolean = false,

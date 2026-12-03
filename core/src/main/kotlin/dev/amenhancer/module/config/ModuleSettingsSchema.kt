@@ -99,7 +99,8 @@ object ModuleSettingsSchema {
         lyricsLightweightMode = values.boolean(KEY_LYRICS_LIGHTWEIGHT_MODE, default = false),
         lyricsTypography = values.lyricsTypography(),
         cjkKaraokeAnimationEnabled = values.boolean(KEY_CJK_KARAOKE_ANIMATION_ENABLED, default = true),
-        lyricEffectsOptimizationEnabled = values.boolean(KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED, default = true),
+        lyricsPronunciationEnabled = values.boolean(KEY_LYRICS_PRONUNCIATION_ENABLED, default = true),
+        lyricEffectsOptimizationEnabled = values.boolean(KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED, default = false),
         navigationCompensationEnabled = values.boolean(
             KEY_NAVIGATION_COMPENSATION,
             default = false,
@@ -205,6 +206,7 @@ object ModuleSettingsSchema {
             KEY_EXPERIMENTAL_LYRICS_COMPONENT to settings.experimentalLyricsComponentEnabled,
             KEY_LYRICS_LIGHTWEIGHT_MODE to settings.lyricsLightweightMode,
             KEY_CJK_KARAOKE_ANIMATION_ENABLED to settings.cjkKaraokeAnimationEnabled,
+            KEY_LYRICS_PRONUNCIATION_ENABLED to settings.lyricsPronunciationEnabled,
             KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED to settings.lyricEffectsOptimizationEnabled,
             KEY_NAVIGATION_COMPENSATION to settings.navigationCompensationEnabled,
             KEY_FORCE_CELLULAR_DATA_ENTRY to settings.forceCellularDataEntryEnabled,
@@ -480,6 +482,7 @@ object ModuleSettingsSchema {
         KEY_EXPERIMENTAL_LYRICS_COMPONENT,
         KEY_LYRICS_LIGHTWEIGHT_MODE,
         KEY_CJK_KARAOKE_ANIMATION_ENABLED,
+        KEY_LYRICS_PRONUNCIATION_ENABLED,
         KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED,
         KEY_LYRICS_TEXT_SIZE_OFFSET,
         KEY_LYRICS_LINE_SPACING_OFFSET,
@@ -569,6 +572,7 @@ object ModuleSettingsSchema {
         "lyrics_typography_inline_pronunciation_alignment"
     private const val KEY_STARTUP_PAGE_PREWARM = "startup_page_prewarm_enabled"
     private const val KEY_CJK_KARAOKE_ANIMATION_ENABLED = "cjk_karaoke_animation_enabled"
+    private const val KEY_LYRICS_PRONUNCIATION_ENABLED = "lyrics_pronunciation_enabled"
     private const val KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED = "lyric_effects_optimization_enabled"
     private const val KEY_NAVIGATION_COMPENSATION = "navigation_compensation_enabled"
     private const val KEY_FORCE_CELLULAR_DATA_ENTRY = "force_cellular_data_entry_enabled"

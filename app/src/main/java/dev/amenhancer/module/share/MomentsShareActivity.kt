@@ -346,8 +346,8 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
                 val opened = stream != null && runCatching {
                     val intent = Intent(Intent.ACTION_SEND).setType("image/png")
                         .putExtra(Intent.EXTRA_STREAM, stream)
-                        .setClipData(ClipData.newRawUri(ModuleText.SHARE_PREVIEW_COVER.text(), stream))
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        .apply { clipData = ClipData.newRawUri(ModuleText.SHARE_PREVIEW_COVER.text(), stream) }
                     owner.startActivity(Intent.createChooser(intent, ModuleText.SHARE_SEND_COVER.text()))
                 }.isSuccess
                 if (!opened) {

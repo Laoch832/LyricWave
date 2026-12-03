@@ -176,7 +176,7 @@ object AppleMusicHostFactory {
         }
         val legacyLyrics = !componentLyricsActive
         val customLyrics = if (componentLyricsActive && candidate != null) candidate else newCustomLyrics(null)
-        LyricsPronunciationMatching.install(profile, classLoader, legacyLyrics)
+        if (!legacyLyrics || settings.lyricsPronunciationEnabled) LyricsPronunciationMatching.install(profile, classLoader, legacyLyrics)
         val karaokeAnimation = AppleMusicCjkKaraokeAnimationTarget(
             symbols = resolver,
             foregroundTextField = profile.document.optJSONObject("cjk")

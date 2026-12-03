@@ -277,6 +277,11 @@ enum class ModuleText(internal val english: String, internal val chinese: String
     ),
     CJK_KARAOKE_ANIMATION("CJK lyric tail animation", "CJK 长尾歌词动画"),
     CJK_KARAOKE_ANIMATION_SUMMARY("Native rush-gradient for CJK lyrics · Restart Apple Music to apply", "CJK 歌词启用原生 rush-gradient 动画 · 重开 Apple Music 后生效"),
+    LYRICS_PRONUNCIATION("Lyrics pronunciation", "歌词发音"),
+    LYRICS_PRONUNCIATION_SUMMARY(
+        "Enable Show Pronunciation. Restart Apple Music to apply.",
+        "开启「显示发音」功能，重启 Apple Music 后生效",
+    ),
     LYRIC_EFFECTS_OPTIMIZATION("Lyric effects optimization", "歌词效果优化"),
     LYRIC_EFFECTS_OPTIMIZATION_SUMMARY("Enhance native lyric rendering. Restart Apple Music to apply.", "优化原生歌词显示，重启 Apple Music 后生效"),
     NATIVE_LYRIC_BLUR_SUMMARY("Resumes one second after manual scrolling stops", "手动滚动停止 1 秒后恢复"),
