@@ -582,3 +582,4 @@ Day3（11-11）继续验收完整保存→恢复→编辑→原生中继流程�
 - 两项已确认缺陷。①反馈堆栈定位旧底栏点击到脱离的 Fragment。验证旧视图的可用性，宿主短暂拒绝切页时保留会话并刷新真实菜单状态。②保存封面时关闭文件选择器会丢失原预览，修复后保留原预览并可重试。其余 DRM、DexKit、横屏与商店变体缺少可验证复现。
 - Apple 签名分包 1614/1622/1624/1626 分别通过 869/862/764/764 项静态契约检查，保留原生回退角色一起检查。旧同号 1614 APK 相对该 profile 有 249 项不匹配，另一个实际签名分包通过；同一版本号和签名不足以验证分包内容一致。小米渠道等同号变体继续待样本，组件初始化以契约为准。
 - 网站工具链另确认并修补两项依赖缺陷。将 `cross-spawn` 固定到 7.1.2，将既有作用域覆盖的 `minimatch` 升到 11.0.10，分别处理 Windows 启动批处理的参数问题及匹配器的转义和复杂度问题。独立列为两项网站维护修复，Android 真机缺陷仍为上述两项。私有 Dependabot 告警详情 API 返回 403，无法将它与本次公开审计逐项对应。[cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [minimatch 转义](https://github.com/advisories/GHSA-c859-jr93-m5j4) · [minimatch 编译时间](https://github.com/advisories/GHSA-cf2h-pxjq-68xw)
+- 隔离构建发现两项 LyricKt Lint 错误。保留 RecyclerView 原生布局调用和追踪，将父类调用放回实际回调。平衡换行使用 Android SDK 对应的 LineBreaker 常量。没有降低 Lint 级别。

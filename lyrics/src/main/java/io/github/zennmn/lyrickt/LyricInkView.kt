@@ -19,6 +19,7 @@ import android.graphics.drawable.DrawableWrapper
 import android.icu.text.BreakIterator
 import android.os.Build
 import android.os.SystemClock
+import android.graphics.text.LineBreaker
 import android.os.Trace
 import android.text.Layout
 import android.text.SpannableStringBuilder
@@ -835,7 +836,7 @@ internal class LyricInkView(
         val builder = StaticLayout.Builder.obtain(layoutText, 0, layoutText.length, paint, width)
             .setAlignment(alignment(0, text.length))
             .setTextDirection(direction)
-            .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
+            .setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED)
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
             .setIncludePad(false)
         if (staticLineHeight && Build.VERSION.SDK_INT >= 28) {

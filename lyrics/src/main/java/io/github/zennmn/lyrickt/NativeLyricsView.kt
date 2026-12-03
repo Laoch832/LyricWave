@@ -1015,12 +1015,18 @@ open class NativeLyricsView @JvmOverloads constructor(
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        traced("LyricKt.layout") { onLayoutBody(changed, l, t, r, b) }
+        val tracing = Build.VERSION.SDK_INT >= 29 && Trace.isEnabled()
+        if (tracing) Trace.beginSection("LyricKt.layout")
+        try {
+            frameWork?.let { it.layoutPasses++ }
+            super.onLayout(changed, l, t, r, b)
+            updateRowsAfterLayout()
+        } finally {
+            if (tracing) Trace.endSection()
+        }
     }
 
-    private fun onLayoutBody(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        frameWork?.let { it.layoutPasses++ }
-        super.onLayout(changed, l, t, r, b)
+    private fun updateRowsAfterLayout() {
         val center = focusCenter
         if (center != null && !browsing && !touched && scrollState == SCROLL_STATE_IDLE) {
             val focused = attachedRowAt(focusAdapterPosition())
