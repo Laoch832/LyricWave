@@ -276,6 +276,7 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
             .setTitle(ModuleText.SHARE_PREVIEW_COVER.text())
             .setView(content)
             .setPositiveButton(ModuleText.CLOSE.text(), null)
+            .setNegativeButton(ModuleText.SHARE_SEND_COVER.text(), null)
             .setNeutralButton(ModuleText.SHARE_SAVE_COVER.text(), null)
             .create()
         coverDialog = dialog
@@ -289,14 +290,18 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
                     status.visibility = android.view.View.GONE
                     image.setImageBitmap(bitmap)
                     image.visibility = android.view.View.VISIBLE
+                    dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).apply {
+                        isEnabled = true
+                        setOnClickListener { shareCover(bitmap, dialog, this) }
+                    }
                     dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).apply {
                         isEnabled = pendingCoverUrl == null
                         setOnClickListener {
                             pendingCoverUrl = url
                             pendingCoverBitmap = bitmap
-                            runCatching { owner.chooseCoverDestination() }.onSuccess {
-                                dialog.dismiss()
-                            }.onFailure {
+                            isEnabled = false
+                            runCatching { owner.chooseCoverDestination() }.onFailure {
+                                isEnabled = true
                                 pendingCoverUrl = null
                                 pendingCoverBitmap = null
                                 status.visibility = android.view.View.VISIBLE
@@ -313,6 +318,44 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
         }
         dialog.show()
         dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).isEnabled = false
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).isEnabled = false
+    }
+
+    private fun shareCover(bitmap: Bitmap, dialog: android.app.AlertDialog, action: Button) {
+        action.isEnabled = false
+        metadataExecutor.execute {
+            var file: java.io.File? = null
+            val stream = runCatching {
+                val directory = java.io.File(cacheDir, "share-covers")
+                val expiry = System.currentTimeMillis() - 24 * 60 * 60 * 1_000L
+                val retained = directory.listFiles().orEmpty().filter { it.extension == "png" }
+                    .sortedByDescending { it.lastModified() }
+                retained.forEachIndexed { index, cached -> if (index >= 7 || cached.lastModified() < expiry) cached.delete() }
+                directory.mkdirs()
+                val output = java.io.File(directory, "LyricWave-cover-${UUID.randomUUID()}.png")
+                file = output
+                check(output.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) })
+                androidx.core.content.FileProvider.getUriForFile(owner, "${owner.packageName}.updates", output)
+            }.getOrNull()
+            handler.post {
+                if (isDestroyed || isFinishing || coverDialog !== dialog || !dialog.isShowing) {
+                    file?.delete()
+                    return@post
+                }
+                action.isEnabled = true
+                val opened = stream != null && runCatching {
+                    val intent = Intent(Intent.ACTION_SEND).setType("image/png")
+                        .putExtra(Intent.EXTRA_STREAM, stream)
+                        .setClipData(ClipData.newRawUri(ModuleText.SHARE_PREVIEW_COVER.text(), stream))
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    owner.startActivity(Intent.createChooser(intent, ModuleText.SHARE_SEND_COVER.text()))
+                }.isSuccess
+                if (!opened) {
+                    file?.delete()
+                    Toast.makeText(owner, ModuleText.SHARE_SEND_COVER_FAILED.text(), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     fun finishCoverExport(destination: Uri?) {
@@ -320,6 +363,7 @@ private class MomentsSharePanel(private val owner: MomentsShareActivity, private
         val preview = pendingCoverBitmap
         pendingCoverUrl = null
         pendingCoverBitmap = null
+        coverDialog?.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.isEnabled = true
         if (destination?.scheme != "content") return
         metadataExecutor.execute {
             val saved = runCatching {

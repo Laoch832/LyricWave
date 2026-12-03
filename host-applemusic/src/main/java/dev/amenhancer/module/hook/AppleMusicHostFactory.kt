@@ -28,6 +28,16 @@ object AppleMusicHostFactory {
             build.packageName, build.versionName, build.versionCode,
         )?.family == "fragment-content"
     }
+    @Volatile
+    internal var componentLyricsActive: Boolean = false
+        private set
+
+    internal fun usesLegacyLyrics(context: android.content.Context): Boolean {
+        val build = targetBuild(context)
+        return dev.amenhancer.host.applemusic.AppleMusicHostProfiles.find(
+            build.packageName, build.versionName, build.versionCode,
+        )?.let { it.productionEnabled && (!it.supportsLyricsComponent || !componentLyricsActive) } == true
+    }
     fun preservesNativeEditorialVideo(context: android.content.Context): Boolean = fragmentFamily(context)
     fun settingsActivityMatcher(context: android.content.Context, playerClass: Class<*>?): SettingsActivityMatcher =
         if (fragmentFamily(context)) FragmentSettingsNativeFactory.activityMatcher(context)
@@ -110,15 +120,63 @@ object AppleMusicHostFactory {
             build = build,
             source = ApkTargetClassSource(application, classLoader),
         )
+        val typefaceSession = lyricsTypefaceSession as LyricsTypefaceSession
         val settings = config.settings()
-        if (settings.lyricsPronunciationEnabled) LyricsPronunciationMatching.install(profile, classLoader)
-        val customLyrics = AppleMusicCustomLyricsTarget(
+        fun installLyricsMenu(
+            registration: HookRegistrationScope,
+            presentation: LyricsComponentPresentation?,
+        ): TargetCapabilityInstall =
+            AppleMusicLyricsMenuTarget(
+                profile, classLoader, onOpenLyricsMenu, presentation,
+                { config.settings().customLyricsEnabled },
+            ).install(registration)
+        val lyricsComponent = if (profile.supportsLyricsComponent && settings.experimentalLyricsComponentEnabled) {
+            AppleMusicLyricsComponentTarget(profile, classLoader, currentSong, typefaceSession, ::installLyricsMenu)
+        } else null
+        val componentInstall = lyricsComponent?.install()
+        val sink = lyricsComponent?.takeIf { componentInstall is TargetCapabilityInstall.Active }?.let { component ->
+            object : LyricsDocumentSink {
+                override fun onInstalled(fragment: Any, currentSongId: Long?, pointer: Any?, finalTtml: String?) {
+                    if (component.ownsInstalledPointer(fragment, pointer)) {
+                        component.onInstalled(fragment, currentSongId, finalTtml)
+                    }
+                }
+
+                override fun supportsDirect(): Boolean = component.supportsDirect()
+
+                override fun holdNative(fragment: Any, currentSongId: Long) =
+                    component.holdNative(fragment, currentSongId)
+
+                override fun offerDirect(fragment: Any, currentSongId: Long, document: OpaqueTtmlParser.Document?, onFallback: () -> Unit): Boolean =
+                    component.offerDirect(fragment, currentSongId, document, onFallback)
+
+                override fun hasDirect(fragment: Any, currentSongId: Long): Boolean =
+                    component.hasDirect(fragment, currentSongId)
+            }
+        }
+        fun newCustomLyrics(documentSink: LyricsDocumentSink?) = AppleMusicCustomLyricsTarget(
             config = config,
             symbols = resolver,
             currentSong = currentSong,
             autoLyricsRuntime = autoLyricsRuntime,
-            installMenu = { registration -> AppleMusicLyricsMenuTarget(profile, classLoader, onOpenLyricsMenu).install(registration) },
+            legacyLyrics = documentSink == null,
+            installMenu = if (documentSink == null) { registration -> installLyricsMenu(registration, null) } else null,
+            installDirectEntry = { registration, ready, onRefreshAvailable ->
+                installDirectLyricsEntry(profile, classLoader, resolver, registration, ready, onRefreshAvailable)
+            },
+            lyricsDocumentSink = documentSink,
         )
+        val candidate = sink?.let(::newCustomLyrics)
+        val componentWithDocumentFeed = candidate?.installLyricsData() ?: componentInstall
+            ?: TargetCapabilityInstall.Unsupported("LyricKt is disabled or has no exact host contract")
+        componentLyricsActive = componentWithDocumentFeed is TargetCapabilityInstall.Active
+        if (!componentLyricsActive && candidate != null) {
+            candidate.closeLyricsData()
+            lyricsComponent?.close()
+        }
+        val legacyLyrics = !componentLyricsActive
+        val customLyrics = if (componentLyricsActive && candidate != null) candidate else newCustomLyrics(null)
+        LyricsPronunciationMatching.install(profile, classLoader, legacyLyrics)
         val karaokeAnimation = AppleMusicCjkKaraokeAnimationTarget(
             symbols = resolver,
             foregroundTextField = profile.document.optJSONObject("cjk")
@@ -147,6 +205,7 @@ object AppleMusicHostFactory {
         }
         val rendererRefresh = AppleMusicRendererRefreshTarget(profile.document.optJSONObject("playbackRendererRefresh"),
             classLoader, enabled = { config.settings().playbackStallRecoveryEnabled })
+        val nativeOnly = TargetCapabilityInstall.Unsupported("Native lyric effects are unavailable while LyricKt is active")
         return TargetAdaptation(
             identity = build.displayName,
             build = build,
@@ -167,7 +226,9 @@ object AppleMusicHostFactory {
                     build.displayName,
                 )) },
             ),
-            dualPane = if (profile.family == "fragment-content") FragmentDualPaneTarget(resolver, build)
+            dualPane = if (profile.family == "fragment-content") FragmentDualPaneTarget(
+                resolver, build, directLyricsReady = customLyrics::isDirectLyricsReady,
+            )
                 else AppleMusicDualPaneTarget(resolver, build),
             editorialVideo = editorialVideoTargetForFamily(profile.family) {
                 AppleMusicEditorialVideoTarget(application, resolver)
@@ -179,27 +240,35 @@ object AppleMusicHostFactory {
                 build = build,
                 enabled = { config.settings().forceCellularDataEntryEnabled },
             ),
-            bidirectionalLyricBlur = AppleMusicBidirectionalLyricBlurTarget(profile, classLoader),
-            cjkKaraokeAnimation = karaokeAnimation,
-            lyricWrapSweep = AppleMusicLyricWrapSweepTarget(profile, classLoader),
-            lyricBackgroundHighlight = AppleMusicLyricBackgroundHighlightTarget(profile, classLoader,
-                onFailure = { message -> config.reportHealth(dev.amenhancer.module.model.FeatureHealth(
-                    dev.amenhancer.module.ModuleConstants.FEATURE_LYRIC_BACKGROUND_HIGHLIGHT,
-                    dev.amenhancer.module.model.FeatureState.DEGRADED, message, build.displayName,
-                )) },
-            ),
+            bidirectionalLyricBlur = BidirectionalLyricBlurTarget {
+                if (legacyLyrics) AppleMusicBidirectionalLyricBlurTarget(profile, classLoader).install() else nativeOnly
+            },
+            cjkKaraokeAnimation = CjkKaraokeAnimationTarget {
+                if (legacyLyrics) karaokeAnimation.install() else nativeOnly
+            },
+            lyricWrapSweep = LyricWrapSweepTarget {
+                if (legacyLyrics) AppleMusicLyricWrapSweepTarget(profile, classLoader).install() else nativeOnly
+            },
+            lyricBackgroundHighlight = LyricBackgroundHighlightTarget {
+                if (legacyLyrics) AppleMusicLyricBackgroundHighlightTarget(profile, classLoader,
+                    onFailure = { message -> config.reportHealth(dev.amenhancer.module.model.FeatureHealth(
+                        ModuleConstants.FEATURE_LYRIC_BACKGROUND_HIGHLIGHT,
+                        dev.amenhancer.module.model.FeatureState.DEGRADED, message, build.displayName,
+                    )) },
+                ).install() else nativeOnly
+            },
             lyricsHdr = AppleMusicLyricsHdrTarget(resolver, config),
             wechatMoments = AppleMusicMomentsShareTarget(
                 enabled = { config.settings().wechatMomentsShareEnabled },
                 currentSong = { currentSong.current()?.details },
                 chinaStorefront = { config.settings().shareLinksUseChinaStorefront },
             ),
-            lyricsTypeface = AppleMusicLyricsTypefaceTarget(
-                symbols = resolver,
-                session = lyricsTypefaceSession as LyricsTypefaceSession,
-            ),
+            lyricsTypeface = LyricsTypefaceTarget {
+                if (legacyLyrics) AppleMusicLyricsTypefaceTarget(resolver, typefaceSession).install() else nativeOnly
+            },
             customLyrics = customLyrics,
-            lyricsParser = LyricsParserTarget { lyricRepairs },
+            lyricsParser = LyricsParserTarget { if (legacyLyrics) lyricRepairs else nativeOnly },
+            lyricsComponent = LyricsComponentTarget { componentWithDocumentFeed },
             currentSongIdentity = AppleMusicCurrentSongIdentityTarget(
                 resolver,
                 currentSong,

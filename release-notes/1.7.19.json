@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "versionName": "1.7.19",
+  "summary": "可试用 LyricKt 逐字歌词，也可直接从封面预览打开系统分享。",
+  "changes": [
+    {
+      "type": "feature",
+      "title": "LyricKt 歌词组件",
+      "description": "在歌词效果中开启并重启 Apple Music。已登记的 7.0 正式版可试用逐字高亮、TTML 注解和排版调节。关闭后使用原生歌词。"
+    },
+    {
+      "type": "feature",
+      "title": "用系统分享封面",
+      "description": "在分享封面预览中点分享图片即可选择接收应用，也可继续保存图片或分享歌曲链接。"
+    },
+    {
+      "type": "fix",
+      "title": "修复底栏切页时的状态竞争",
+      "description": "过期或脱离画面的底栏不再触发导航，宿主正在更换页面时短暂拒绝切页后可以重试。"
+    },
+    {
+      "type": "fix",
+      "title": "取消保存时保留封面预览",
+      "description": "关闭系统文件选择器后仍可查看当前封面、重新保存或分享图片。"
+    }
+  ],
+  "notes": [
+    "LyricKt 默认关闭。开启后的宿主显示、系统接收应用及播放器手势仍需真机验收。"
+  ]
+}

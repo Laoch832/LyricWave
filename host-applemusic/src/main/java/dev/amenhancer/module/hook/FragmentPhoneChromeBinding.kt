@@ -161,7 +161,21 @@ internal class FragmentPhoneChromeBinding(
         return true
     }
     override fun navigation(view: View) = NativeNavigationSnapshot(menu.invoke(view) as Menu, selected.invoke(view) as Int)
-    override fun selectNavigation(view: View, id: Int) { select.invoke(view, id) }
+    override fun selectNavigation(view: View, id: Int) {
+        if (closed || view !== nav || !view.isAttachedToWindow || !contentRoot.isAttachedToWindow ||
+            activity.isFinishing || activity.isDestroyed
+        ) return
+        try {
+            select.invoke(view, id)
+        } catch (error: java.lang.reflect.InvocationTargetException) {
+            // A native Fragment can detach between the view check and the selection callback.
+            // Let the existing menu refresh read the current host selection.
+            val cause = error.targetException
+            if (cause !is IllegalStateException ||
+                cause.stackTrace.firstOrNull()?.methodName != "getChildFragmentManager"
+            ) throw error
+        }
+    }
     override fun isScrollContainer(view: View) = scrollClasses.getOrPut(view.javaClass) {
         generateSequence(view.javaClass as Class<*>?) { it.superclass }.any { it.name in scrollTypes }
             .also { if (it) scrollOffsets.prepare(view.javaClass) }

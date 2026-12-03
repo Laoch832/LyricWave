@@ -105,7 +105,7 @@ jobs:
         env:
           JAVA_TOOL_OPTIONS: "-Drobolectric.offline=true -Drobolectric.dependency.dir=${{ runner.temp }}/robolectric-sdks"
         run: |
-          ./gradlew test :app:lintDebug :app:lintVitalRelease :glass:lintDebug :host-applemusic:lintDebug :host-netease:lintDebug :plugin-api:lintDebug :plugin-runtime:lintDebug :app:assembleDebug :app:assembleRelease -PpluginFixture="$PWD/build/plugin-example/basic-plugin.zip" --no-daemon --stacktrace --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3072m -Dfile.encoding=UTF-8"
+          ./gradlew test :app:lintDebug :app:lintVitalRelease :glass:lintDebug :lyrics:lintDebug :host-applemusic:lintDebug :host-netease:lintDebug :plugin-api:lintDebug :plugin-runtime:lintDebug :app:assembleDebug :app:assembleRelease -PpluginFixture="$PWD/build/plugin-example/basic-plugin.zip" --no-daemon --stacktrace --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3072m -Dfile.encoding=UTF-8"
       - name: Package unsigned release with source metadata
         run: python3 scripts/ci/release.py prepare
       - name: Upload unsigned release for this run

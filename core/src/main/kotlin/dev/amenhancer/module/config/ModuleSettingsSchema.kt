@@ -5,13 +5,25 @@ import dev.amenhancer.module.ModuleConstants
 import dev.amenhancer.module.model.CustomLyricsManifest
 import dev.amenhancer.module.model.CustomLyricsSources
 import dev.amenhancer.module.model.LyricsFontManifest
+import dev.amenhancer.module.model.LyricsInlinePronunciationAlignment
+import dev.amenhancer.module.model.LyricsTypographyOverrides
 import dev.amenhancer.module.model.LlmLyricsThinkingEffort
 import dev.amenhancer.module.model.LlmLyricsThinkingFormat
 import dev.amenhancer.module.model.ModuleSettings
 
 object ModuleSettingsSchema {
-    /** Keys removed by the profile migration. */
-    val obsoleteKeys: Set<String> = setOf(KEY_TITLE_CORRECTION_TARGET_LANGUAGE, KEY_AUTOMATIC_LYRICS_PREFER_NATIVE)
+    /** Retired keys removed when loading preferences. */
+    val obsoleteKeys: Set<String> = setOf(
+        KEY_TITLE_CORRECTION_TARGET_LANGUAGE,
+        KEY_AUTOMATIC_LYRICS_PREFER_NATIVE,
+        KEY_LYRICS_MAIN_SIZE,
+        KEY_LYRICS_BACKGROUND_SIZE,
+        KEY_LYRICS_TRANSLATION_SIZE,
+        KEY_LYRICS_PRONUNCIATION_SIZE,
+        KEY_LYRICS_BACKGROUND_TRANSLATION_SIZE,
+        KEY_LYRICS_BACKGROUND_PRONUNCIATION_SIZE,
+        KEY_LYRICS_LINE_SPACING,
+    )
 
     fun decode(values: Map<String, *>): ModuleSettings = decode(values, values.customLyricsManifest())
 
@@ -83,15 +95,11 @@ object ModuleSettingsSchema {
         islandLyricsEnabled = values.boolean(KEY_ISLAND_LYRICS, default = false),
         wechatMomentsShareEnabled = values.boolean(KEY_WECHAT_MOMENTS, default = false),
         futureBlurEnabled = values.boolean(KEY_FUTURE_BLUR, default = true),
-        cjkKaraokeAnimationEnabled = values.boolean(
-            KEY_CJK_KARAOKE_ANIMATION_ENABLED,
-            default = true,
-        ),
-        lyricsPronunciationEnabled = values.boolean(
-            KEY_LYRICS_PRONUNCIATION_ENABLED,
-            default = true,
-        ),
-        lyricEffectsOptimizationEnabled = values.boolean(KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED, default = false),
+        experimentalLyricsComponentEnabled = values.boolean(KEY_EXPERIMENTAL_LYRICS_COMPONENT, default = false),
+        lyricsLightweightMode = values.boolean(KEY_LYRICS_LIGHTWEIGHT_MODE, default = false),
+        lyricsTypography = values.lyricsTypography(),
+        cjkKaraokeAnimationEnabled = values.boolean(KEY_CJK_KARAOKE_ANIMATION_ENABLED, default = true),
+        lyricEffectsOptimizationEnabled = values.boolean(KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED, default = true),
         navigationCompensationEnabled = values.boolean(
             KEY_NAVIGATION_COMPENSATION,
             default = false,
@@ -194,8 +202,9 @@ object ModuleSettingsSchema {
             KEY_ISLAND_LYRICS to settings.islandLyricsEnabled,
             KEY_WECHAT_MOMENTS to settings.wechatMomentsShareEnabled,
             KEY_FUTURE_BLUR to settings.futureBlurEnabled,
+            KEY_EXPERIMENTAL_LYRICS_COMPONENT to settings.experimentalLyricsComponentEnabled,
+            KEY_LYRICS_LIGHTWEIGHT_MODE to settings.lyricsLightweightMode,
             KEY_CJK_KARAOKE_ANIMATION_ENABLED to settings.cjkKaraokeAnimationEnabled,
-            KEY_LYRICS_PRONUNCIATION_ENABLED to settings.lyricsPronunciationEnabled,
             KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED to settings.lyricEffectsOptimizationEnabled,
             KEY_NAVIGATION_COMPENSATION to settings.navigationCompensationEnabled,
             KEY_FORCE_CELLULAR_DATA_ENTRY to settings.forceCellularDataEntryEnabled,
@@ -231,6 +240,18 @@ object ModuleSettingsSchema {
             KEY_LLM_LYRICS_THINKING_EFFORT to settings.llmLyricsThinkingEffort.storageValue,
         )
         values.putAll(encodeAutomaticLyricsSourceOrder(settings.automaticLyricsSourceOrder))
+        with(settings.lyricsTypography) {
+            values[KEY_LYRICS_TEXT_SIZE_OFFSET] = textSizeOffsetSp.coerceIn(
+                LyricsTypographyOverrides.TEXT_SIZE_OFFSET_RANGE,
+            )
+            values[KEY_LYRICS_LINE_SPACING_OFFSET] = lineSpacingOffsetDp.coerceIn(
+                LyricsTypographyOverrides.LINE_SPACING_OFFSET_RANGE,
+            )
+            values[KEY_LYRICS_FONT_WEIGHT] = fontWeight.coerceIn(
+                LyricsTypographyOverrides.FONT_WEIGHT_RANGE,
+            )
+            values[KEY_LYRICS_INLINE_PRONUNCIATION_ALIGNMENT] = inlinePronunciationAlignment.storageValue
+        }
         return values
     }
 
@@ -423,6 +444,18 @@ object ModuleSettingsSchema {
 
     private fun Map<String, *>.number(key: String): Int? = (this[key] as? Number)?.toInt()
 
+    private fun Map<String, *>.lyricsTypography(): LyricsTypographyOverrides = LyricsTypographyOverrides(
+        textSizeOffsetSp = number(KEY_LYRICS_TEXT_SIZE_OFFSET)
+            ?.coerceIn(LyricsTypographyOverrides.TEXT_SIZE_OFFSET_RANGE) ?: 0,
+        lineSpacingOffsetDp = number(KEY_LYRICS_LINE_SPACING_OFFSET)
+            ?.coerceIn(LyricsTypographyOverrides.LINE_SPACING_OFFSET_RANGE) ?: 0,
+        fontWeight = number(KEY_LYRICS_FONT_WEIGHT)
+            ?.coerceIn(LyricsTypographyOverrides.FONT_WEIGHT_RANGE) ?: 0,
+        inlinePronunciationAlignment = LyricsInlinePronunciationAlignment.decode(
+            string(KEY_LYRICS_INLINE_PRONUNCIATION_ALIGNMENT),
+        ),
+    )
+
     private fun Map<String, *>.hasSettingValue(): Boolean = settingKeys.any(::containsKey)
 
     private val settingKeys = setOf(
@@ -444,9 +477,14 @@ object ModuleSettingsSchema {
         KEY_PLAYBACK_STALL_RECOVERY, KEY_NEXT_ASSET_PRELOAD, KEY_BUFFERED_DRM_RECOVERY,
         KEY_LYRICS_HDR, KEY_LYRICS_HDR_BRIGHTNESS, KEY_LYRICS_HDR_FLASHBANG, KEY_WECHAT_MOMENTS, KEY_SHARE_CHINA_STOREFRONT, KEY_ISLAND_LYRICS,
         KEY_FUTURE_BLUR,
+        KEY_EXPERIMENTAL_LYRICS_COMPONENT,
+        KEY_LYRICS_LIGHTWEIGHT_MODE,
         KEY_CJK_KARAOKE_ANIMATION_ENABLED,
-        KEY_LYRICS_PRONUNCIATION_ENABLED,
         KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED,
+        KEY_LYRICS_TEXT_SIZE_OFFSET,
+        KEY_LYRICS_LINE_SPACING_OFFSET,
+        KEY_LYRICS_FONT_WEIGHT,
+        KEY_LYRICS_INLINE_PRONUNCIATION_ALIGNMENT,
         KEY_NAVIGATION_COMPENSATION,
         KEY_FORCE_CELLULAR_DATA_ENTRY,
         KEY_STARTUP_PAGE_PREWARM,
@@ -515,9 +553,22 @@ object ModuleSettingsSchema {
     private const val KEY_ISLAND_LYRICS = "island_lyrics_enabled"
     private const val KEY_WECHAT_MOMENTS = "wechat_moments_share_enabled"
     private const val KEY_FUTURE_BLUR = "future_blur_enabled"
+    private const val KEY_EXPERIMENTAL_LYRICS_COMPONENT = "experimental_lyrics_component"
+    private const val KEY_LYRICS_LIGHTWEIGHT_MODE = "lyrics_lightweight_mode"
+    private const val KEY_LYRICS_TEXT_SIZE_OFFSET = "lyrics_typography_text_size_offset_sp"
+    private const val KEY_LYRICS_LINE_SPACING_OFFSET = "lyrics_typography_line_spacing_offset_dp"
+    private const val KEY_LYRICS_MAIN_SIZE = "lyrics_typography_main_size_sp"
+    private const val KEY_LYRICS_BACKGROUND_SIZE = "lyrics_typography_background_size_sp"
+    private const val KEY_LYRICS_TRANSLATION_SIZE = "lyrics_typography_translation_size_sp"
+    private const val KEY_LYRICS_PRONUNCIATION_SIZE = "lyrics_typography_pronunciation_size_sp"
+    private const val KEY_LYRICS_BACKGROUND_TRANSLATION_SIZE = "lyrics_typography_background_translation_size_sp"
+    private const val KEY_LYRICS_BACKGROUND_PRONUNCIATION_SIZE = "lyrics_typography_background_pronunciation_size_sp"
+    private const val KEY_LYRICS_LINE_SPACING = "lyrics_typography_line_spacing_dp"
+    private const val KEY_LYRICS_FONT_WEIGHT = "lyrics_typography_font_weight"
+    private const val KEY_LYRICS_INLINE_PRONUNCIATION_ALIGNMENT =
+        "lyrics_typography_inline_pronunciation_alignment"
     private const val KEY_STARTUP_PAGE_PREWARM = "startup_page_prewarm_enabled"
     private const val KEY_CJK_KARAOKE_ANIMATION_ENABLED = "cjk_karaoke_animation_enabled"
-    private const val KEY_LYRICS_PRONUNCIATION_ENABLED = "lyrics_pronunciation_enabled"
     private const val KEY_LYRIC_EFFECTS_OPTIMIZATION_ENABLED = "lyric_effects_optimization_enabled"
     private const val KEY_NAVIGATION_COMPENSATION = "navigation_compensation_enabled"
     private const val KEY_FORCE_CELLULAR_DATA_ENTRY = "force_cellular_data_entry_enabled"

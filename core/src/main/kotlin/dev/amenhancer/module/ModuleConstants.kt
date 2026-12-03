@@ -17,6 +17,7 @@ object ModuleConstants {
     const val FEATURE_WECHAT_MOMENTS = "wechat_moments"
     const val FEATURE_LYRICS_TYPEFACE = "lyrics_typeface"
     const val FEATURE_LYRICS_PARSER = "lyrics_parser"
+    const val FEATURE_LYRICS_COMPONENT = "lyrics_component"
     const val FEATURE_CUSTOM_LYRICS = "custom_lyrics"
     const val FEATURE_CURRENT_SONG_IDENTITY = "current_song_identity"
     const val FEATURE_CATALOG_LANGUAGE = "catalog_language"

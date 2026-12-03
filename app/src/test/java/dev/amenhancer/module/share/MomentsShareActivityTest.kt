@@ -111,6 +111,41 @@ class MomentsShareActivityTest {
             assertTrue(views(dialog.window!!.decorView).filterIsInstance<android.widget.ImageView>()
                 .any { it.drawable is android.graphics.drawable.BitmapDrawable && it.visibility == View.VISIBLE })
             assertNull(shadowOf(activity).nextStartedActivity)
+            if (app.packageManager.resolveContentProvider("${app.packageName}.updates", 0) == null) {
+                shadowOf(app.packageManager).addOrUpdateProvider(android.content.pm.ProviderInfo().apply {
+                    name = androidx.core.content.FileProvider::class.java.name
+                    authority = "${app.packageName}.updates"
+                    packageName = app.packageName
+                    applicationInfo = app.applicationInfo
+                    grantUriPermissions = true
+                    metaData = Bundle().apply {
+                        putInt("android.support.FILE_PROVIDER_PATHS", dev.amenhancer.module.R.xml.update_file_paths)
+                    }
+                })
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick()
+            var chooser: Intent? = null
+            for (attempt in 0 until 200) {
+                shadowOf(Looper.getMainLooper()).idle()
+                chooser = shadowOf(activity).nextStartedActivity
+                if (chooser != null) break
+                Thread.sleep(10)
+            }
+            assertEquals(Intent.ACTION_CHOOSER, chooser?.action)
+            val send = chooser!!.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+            assertEquals(Intent.ACTION_SEND, send.action)
+            assertEquals("image/png", send.type)
+            val uri = send.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)!!
+            assertEquals("content", uri.scheme)
+            assertEquals("${activity.packageName}.updates", uri.authority)
+            assertEquals(uri, send.clipData!!.getItemAt(0).uri)
+            assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+            assertEquals(0, send.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            val shared = java.io.File(activity.cacheDir, "share-covers").listFiles()!!
+                .single { it.name == uri.lastPathSegment }
+            assertTrue(shared.length() > 0)
+            assertTrue(dialog.isShowing)
+
             val save = dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
             assertTrue(save.isEnabled)
             save.performClick()
@@ -118,10 +153,17 @@ class MomentsShareActivityTest {
             assertEquals(Intent.ACTION_CREATE_DOCUMENT, picker.intent.action)
             assertEquals("image/png", picker.intent.type)
             assertEquals(Intent.ACTION_CREATE_DOCUMENT, shadowOf(activity).nextStartedActivity.action)
+            shadowOf(activity).receiveResult(picker.intent, android.app.Activity.RESULT_CANCELED, null)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(dialog.isShowing)
+            assertTrue(save.isEnabled)
+            save.performClick()
+            val retry = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, shadowOf(activity).nextStartedActivity.action)
             val destination = android.net.Uri.parse("content://test.documents/cover")
             val output = java.io.ByteArrayOutputStream()
             shadowOf(activity.contentResolver).registerOutputStream(destination, output)
-            shadowOf(activity).receiveResult(picker.intent, android.app.Activity.RESULT_OK, Intent().setData(destination))
+            shadowOf(activity).receiveResult(retry.intent, android.app.Activity.RESULT_OK, Intent().setData(destination))
             for (attempt in 0 until 200) {
                 shadowOf(Looper.getMainLooper()).idle()
                 if (output.size() > 0) break

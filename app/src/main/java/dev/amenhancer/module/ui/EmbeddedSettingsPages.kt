@@ -527,8 +527,19 @@ private fun EmbeddedSettingsHost.EmbeddedSettingsHome(
     val lyricsCount = remember(revision) { runCatching { controller.lyricsEntries().size }.getOrDefault(0) }
     val font = remember(revision) { runCatching { controller.currentSettings().fontManifest }.getOrDefault(settings.fontManifest) }
     val fontName = if (font.enabled) font.displayName else localizedText(ModuleText.ORIGINAL_FONT)
-    val effectCount = listOf(settings.futureBlurEnabled, settings.cjkKaraokeAnimationEnabled, settings.lyricEffectsOptimizationEnabled, settings.lyricsHdrEnabled, settings.lyricsPronunciationEnabled && nativeBridge.supportsLyricsPronunciation(activity))
-        .count { it }
+    val usesLegacyLyrics = nativeBridge.usesLegacyLyrics(activity)
+    val hasLyricsComponent = nativeBridge.supportsLyricsComponent(activity)
+    val effectCount = listOf(
+        settings.futureBlurEnabled,
+        settings.lyricsHdrEnabled,
+        settings.lyricsPronunciationEnabled && nativeBridge.supportsLyricsPronunciation(activity),
+        hasLyricsComponent && settings.lyricsLightweightMode,
+        usesLegacyLyrics && settings.cjkKaraokeAnimationEnabled,
+        usesLegacyLyrics && settings.lyricEffectsOptimizationEnabled,
+    ).count { it }
+    val lyricsEffectsSummary = if (usesLegacyLyrics || hasLyricsComponent) {
+        localizedText(ModuleText.SUMMARY_LYRICS_EFFECTS, effectCount, fontName)
+    } else localizedText(ModuleText.LYRICS_COMPONENT_UNAVAILABLE)
     val dpi = if (settings.appleMusicDpiOverrideDpi == ModuleSettings.FOLLOW_SYSTEM_APPLE_MUSIC_DPI) {
         localizedText(ModuleText.SUMMARY_DPI_SYSTEM)
     } else settings.appleMusicDpiOverrideDpi.toString()
@@ -544,7 +555,7 @@ private fun EmbeddedSettingsHost.EmbeddedSettingsHome(
         ) { onOpen(EmbeddedSettingsPage.CUSTOM_LYRICS) }
         EmbeddedSettingLink(
             localizedText(ModuleText.CATEGORY_LYRICS_EFFECTS),
-            localizedText(ModuleText.SUMMARY_LYRICS_EFFECTS, effectCount, fontName),
+            lyricsEffectsSummary,
             EmbeddedSvgIcon.LyricEffects,
         ) { onOpen(EmbeddedSettingsPage.LYRICS_EFFECTS) }
         EmbeddedSettingLink(
@@ -596,59 +607,8 @@ private fun EmbeddedSettingsHost.EmbeddedSettingsCategory(
     active: Boolean,
 ) {
     when (page) {
-        EmbeddedSettingsPage.LYRICS_EFFECTS -> {
-            EmbeddedSettingsGroup {
-                Setting(ModuleText.LYRICS_HDR, ModuleText.LYRICS_HDR_SUMMARY,
-                    settings.lyricsHdrEnabled, EmbeddedSvgIcon.LyricEffects) { value -> onEdit {
-                    it.copy(lyricsHdrEnabled = value, lyricsHdrFlashbangEnabled = value && it.lyricsHdrFlashbangEnabled)
-                } }
-                if (settings.lyricsHdrEnabled) {
-                    val hdr = android.os.Build.VERSION.SDK_INT >= 34 && activity.window.decorView.display?.isHdr == true
-                    EmbeddedSettingsNotice(localizedText(ModuleText.LYRICS_HDR_STATUS,
-                        localizedText(if (hdr) ModuleText.LYRICS_HDR_AVAILABLE else ModuleText.LYRICS_HDR_UNAVAILABLE)))
-                    EmbeddedSettingRange(title = localizedText(ModuleText.LYRICS_HDR_BRIGHTNESS),
-                        value = settings.lyricsHdrBrightnessPercent, range = 100..800, unit = "%", defaultValue = 200
-                    ) { value -> onEdit { it.copy(lyricsHdrBrightnessPercent = value) } }
-                }
-                Setting(ModuleText.LYRICS_HDR_FLASHBANG, ModuleText.LYRICS_HDR_FLASHBANG_SUMMARY,
-                    settings.lyricsHdrEnabled && settings.lyricsHdrFlashbangEnabled, EmbeddedSvgIcon.LyricEffects
-                ) { value -> onEdit { it.copy(lyricsHdrEnabled = value || it.lyricsHdrEnabled, lyricsHdrFlashbangEnabled = value) } }
-
-                if (nativeBridge.supportsLyricsPronunciation(activity)) {
-                    Setting(ModuleText.LYRICS_PRONUNCIATION, ModuleText.LYRICS_PRONUNCIATION_SUMMARY,
-                        settings.lyricsPronunciationEnabled, EmbeddedSvgIcon.Translation) { value ->
-                        onEdit { it.copy(lyricsPronunciationEnabled = value) }
-                    }
-                }
-                Setting(ModuleText.BIDIRECTIONAL_LYRIC_BLUR, ModuleText.BIDIRECTIONAL_LYRIC_BLUR_SUMMARY,
-                    settings.futureBlurEnabled, EmbeddedSvgIcon.LyricsBlur) { value -> onEdit { it.copy(futureBlurEnabled = value) } }
-                Setting(ModuleText.CJK_KARAOKE_ANIMATION, ModuleText.CJK_KARAOKE_ANIMATION_SUMMARY,
-                    settings.cjkKaraokeAnimationEnabled, EmbeddedSvgIcon.Karaoke) { value -> onEdit { it.copy(cjkKaraokeAnimationEnabled = value) } }
-                Setting(ModuleText.LYRIC_EFFECTS_OPTIMIZATION, ModuleText.LYRIC_EFFECTS_OPTIMIZATION_SUMMARY,
-                    settings.lyricEffectsOptimizationEnabled, EmbeddedSvgIcon.LyricEffects) { value -> onEdit { it.copy(lyricEffectsOptimizationEnabled = value) } }
-                EmbeddedSettingRange(
-                    title = localizedText(ModuleText.LYRIC_BLUR_OFFSET),
-                    value = settings.lyricBlurRadiusOffsetPx,
-                    range = ModuleSettings.MIN_LYRIC_BLUR_RADIUS_OFFSET_PX..ModuleSettings.MAX_LYRIC_BLUR_RADIUS_OFFSET_PX,
-                    unit = " px",
-                ) { value -> onEdit { it.copy(lyricBlurRadiusOffsetPx = value) } }
-            }
-            val font = remember(revision) { runCatching { controller.currentSettings().fontManifest }.getOrDefault(settings.fontManifest) }
-            EmbeddedSettingsSection(
-                localizedText(ModuleText.LYRICS_FONT),
-                localizedText(if (font.enabled) ModuleText.LYRICS_FONT_ENABLED_SUMMARY else ModuleText.LYRICS_FONT_IMPORT_SUMMARY),
-            )
-            EmbeddedSettingsGroup {
-                EmbeddedSettingLink(localizedText(ModuleText.CHOOSE_FONT),
-                    if (font.enabled) font.displayName else localizedText(ModuleText.ORIGINAL_FONT), EmbeddedSvgIcon.Document) {
-                    launchSafPicker(activity, EmbeddedSafOperation.Font, "*/*", EMBEDDED_FONT_MIME_TYPES)
-                }
-                EmbeddedSettingLink(localizedText(ModuleText.RESTORE_FONT), icon = EmbeddedSvgIcon.RestoreDefault,
-                    enabled = font.enabled) {
-                    runAsync(activity, controller::clearFont)
-                }
-            }
-        }
+        EmbeddedSettingsPage.LYRICS_EFFECTS ->
+            EmbeddedLyricsEffectsPage(activity, settings, revision, onEdit)
         EmbeddedSettingsPage.INTERFACE -> {
             EmbeddedSettingsGroup {
                 Setting(ModuleText.ISLAND_LYRICS, ModuleText.ISLAND_LYRICS_HELP,
@@ -820,6 +780,8 @@ private fun EmbeddedSettingsHost.EmbeddedPageDetails(page: EmbeddedSettingsPage)
             ModuleText.BIDIRECTIONAL_LYRIC_BLUR to ModuleText.BIDIRECTIONAL_LYRIC_BLUR_SUMMARY,
             ModuleText.CJK_KARAOKE_ANIMATION to ModuleText.CJK_KARAOKE_ANIMATION_SUMMARY,
             ModuleText.LYRIC_EFFECTS_OPTIMIZATION to ModuleText.LYRIC_EFFECTS_OPTIMIZATION_SUMMARY,
+            ModuleText.LYRICS_LIGHTWEIGHT_MODE to ModuleText.LYRICS_LIGHTWEIGHT_MODE_SUMMARY,
+            ModuleText.LYRICS_TYPOGRAPHY to ModuleText.LYRICS_TYPOGRAPHY_SUMMARY,
             ModuleText.LYRICS_FONT to ModuleText.LYRICS_FONT_IMPORT_SUMMARY,
         )
         EmbeddedSettingsPage.INTERFACE -> listOf(

@@ -17,5 +17,5 @@ dependencyResolutionManagement {
 rootProject.name = "LyricWave"
 include(":app", ":host-netease")
 include(":backdrop", ":glass")
-include(":core", ":host-api", ":hook-runtime", ":host-applemusic")
+include(":core", ":host-api", ":hook-runtime", ":host-applemusic", ":lyrics")
 include(":plugin-api", ":plugin-runtime")

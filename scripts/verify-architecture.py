@@ -9,7 +9,8 @@ ALLOWED = {
     'plugin-api': set(), 'plugin-runtime': {'plugin-api','hook-runtime'},
     'core': set(), 'host-api': {'core'}, 'hook-runtime': {'core'},
     'host-netease': {'core','hook-runtime'},
-    'host-applemusic': {'core','host-api','hook-runtime'}, 'glass': {'core','backdrop'}, 'backdrop': set(),
+    'host-applemusic': {'core','host-api','hook-runtime','lyrics'}, 'lyrics': set(),
+    'glass': {'core','backdrop'}, 'backdrop': set(),
 }
 
 def check():
