@@ -533,7 +533,7 @@ private fun EmbeddedSettingsHost.EmbeddedSettingsHome(
         settings.futureBlurEnabled,
         settings.lyricsHdrEnabled,
         settings.lyricsPronunciationEnabled && nativeBridge.supportsLyricsPronunciation(activity),
-        hasLyricsComponent && settings.lyricsLightweightMode,
+        hasLyricsComponent && !usesLegacyLyrics && settings.lyricsLightweightMode,
         usesLegacyLyrics && settings.cjkKaraokeAnimationEnabled,
         usesLegacyLyrics && settings.lyricEffectsOptimizationEnabled,
     ).count { it }

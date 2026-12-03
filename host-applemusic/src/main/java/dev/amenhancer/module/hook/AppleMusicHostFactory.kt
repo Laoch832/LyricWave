@@ -167,7 +167,12 @@ object AppleMusicHostFactory {
             lyricsDocumentSink = documentSink,
         )
         val candidate = sink?.let(::newCustomLyrics)
-        val componentWithDocumentFeed = candidate?.installLyricsData() ?: componentInstall
+        val componentWithDocumentFeed = candidate?.let { target ->
+            runCatching(target::installLyricsData).getOrElse { error ->
+                ModernXposedRuntime.log("LyricKt document feed could not start", error)
+                TargetCapabilityInstall.Degraded("LyricKt document feed unavailable")
+            }
+        } ?: componentInstall
             ?: TargetCapabilityInstall.Unsupported("LyricKt is disabled or has no exact host contract")
         componentLyricsActive = componentWithDocumentFeed is TargetCapabilityInstall.Active
         if (!componentLyricsActive && candidate != null) {
@@ -257,7 +262,9 @@ object AppleMusicHostFactory {
                     )) },
                 ).install() else nativeOnly
             },
-            lyricsHdr = AppleMusicLyricsHdrTarget(resolver, config),
+            lyricsHdr = LyricsHdrTarget {
+                if (legacyLyrics) AppleMusicLyricsHdrTarget(resolver, config).install() else nativeOnly
+            },
             wechatMoments = AppleMusicMomentsShareTarget(
                 enabled = { config.settings().wechatMomentsShareEnabled },
                 currentSong = { currentSong.current()?.details },

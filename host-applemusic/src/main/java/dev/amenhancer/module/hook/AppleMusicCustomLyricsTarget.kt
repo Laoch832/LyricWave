@@ -454,7 +454,8 @@ internal class AppleMusicCustomLyricsTarget(
                 (session.isMapped(id) || automaticPending || selectionPending && preferred != CustomLyricsSources.AM_NATIVE)
             val nativeSelected = explicit?.source == CustomLyricsSources.AM_NATIVE ||
                 (explicit == null && manual == null && automatic == null && native != null && !waitingForSource)
-            val base = explicit?.payload ?: manual ?: automatic ?: native.takeUnless { waitingForSource && useDirect }
+            val waitingForDirect = waitingForSource && useDirect
+            val base = explicit?.payload ?: manual ?: automatic ?: native.takeUnless { waitingForDirect }
             val source = explicit?.source ?: when {
                 manual != null -> CustomLyricsSources.MANUAL
                 automatic != null -> candidate?.source ?: CustomLyricsSources.AUTO_CACHE
@@ -501,7 +502,7 @@ internal class AppleMusicCustomLyricsTarget(
                 val islandTtml = if (adjusted !== display) adjusted?.let(parser::documentOf) ?: displayRaw else displayRaw
                 if (islandTtml != null) IslandLyricsSourceState.observeSelected(id, islandTtml)
             }
-            LyricsDocumentSelection(adjusted, waitingForSource)
+            LyricsDocumentSelection(adjusted, waitingForDirect)
         }
         resultBridge = LyricsResultSubmissionBridge.create(
             symbols = symbols,

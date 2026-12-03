@@ -116,8 +116,9 @@ class CustomLyricsItemUpdateStructuralRegressionTest {
         assertTrue(target.contains("activeAutoSession.configureSources(id, sources)"))
         assertTrue(target.contains("automatic = activeAutoSession.replacementFor(id)"))
         assertTrue(target.contains("playback?.select(id, native, nativeRaw, manual, manualRaw)"))
-        assertTrue(target.contains("val base = explicit?.payload ?: manual ?: automatic ?: native.takeUnless { waitingForSource }"))
-        assertTrue(target.contains("LyricsDocumentSelection(adjusted, waitingForSource)"))
+        assertTrue(target.contains("val waitingForDirect = waitingForSource && useDirect"))
+        assertTrue(target.contains("val base = explicit?.payload ?: manual ?: automatic ?: native.takeUnless { waitingForDirect }"))
+        assertTrue(target.contains("LyricsDocumentSelection(adjusted, waitingForDirect)"))
         assertTrue(
             target.indexOf("val selectDocument:") <
                 target.indexOf("LyricsResultSubmissionBridge.create("),

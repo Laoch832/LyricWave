@@ -67,14 +67,15 @@
     "node": "24.x"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.10"
     },
     "@eslint/config-array": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.10"
     },
     "eslint": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.10"
     },
     "@vercel/cli-config": {
       "zod": "4.6.7"

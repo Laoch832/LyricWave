@@ -22,6 +22,11 @@
       "type": "fix",
       "title": "取消保存时保留封面预览",
       "description": "关闭系统文件选择器后仍可查看当前封面、重新保存或分享图片。"
+    },
+    {
+      "type": "fix",
+      "title": "修补网站工具链依赖",
+      "description": "更新 cross-spawn 与 minimatch 到已修补版本。"
     }
   ],
   "notes": [
