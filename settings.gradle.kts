@@ -1,5 +1,12 @@
 pluginManagement {
     repositories {
+        maven("https://maven-central.storage-download.googleapis.com/maven2") {
+            name = "SerializationPluginCentralMirror"
+            content {
+                includeModule("org.jetbrains.kotlin.plugin.serialization", "org.jetbrains.kotlin.plugin.serialization.gradle.plugin")
+                includeModule("org.jetbrains.kotlin", "kotlin-serialization")
+            }
+        }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -9,6 +16,13 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        maven("https://maven-central.storage-download.googleapis.com/maven2") {
+            name = "SerializationRuntimeCentralMirror"
+            content {
+                includeModule("org.jetbrains.kotlin", "kotlin-serialization-compiler-plugin-embeddable")
+                includeModuleByRegex("org[.]jetbrains[.]kotlinx", "kotlinx-serialization-(core|json)(-jvm)?")
+            }
+        }
         google()
         mavenCentral()
     }
