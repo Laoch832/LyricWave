@@ -365,7 +365,7 @@ internal class AppleMusicCustomLyricsTarget(
                 verifyPtr = parser::isValid,
                 readAdamId = parser::adamIdOf,
                 bindAdamId = parser::bindAdamId,
-                onReplacementPublished = { appleMusicId ->
+                onLookupSettled = { appleMusicId ->
                     mainHandler.post {
                         if (registration.isActive) {
                             resultBridge.onReplacementPublished(appleMusicId)
@@ -389,11 +389,6 @@ internal class AppleMusicCustomLyricsTarget(
                             refreshSession?.onSongChanged(id, cacheReady = false)
                             refreshSession?.markDownloaded(id)
                         }
-                    }
-                },
-                onLookupMiss = { id ->
-                    mainHandler.post {
-                        if (registration.isActive) resultBridge.onReplacementPublished(id)
                     }
                 },
             )
@@ -451,7 +446,8 @@ internal class AppleMusicCustomLyricsTarget(
             }
             val candidate = autoSession?.candidateFor(id)
             val waitingForSource = explicit == null && manual == null && automatic == null &&
-                (session.isMapped(id) || automaticPending || selectionPending && preferred != CustomLyricsSources.AM_NATIVE)
+                (settings.customLyricsEnabled && session.isMapped(id) ||
+                    native == null && automaticPending || selectionPending && preferred != CustomLyricsSources.AM_NATIVE)
             val nativeSelected = explicit?.source == CustomLyricsSources.AM_NATIVE ||
                 (explicit == null && manual == null && automatic == null && native != null && !waitingForSource)
             val waitingForDirect = waitingForSource && useDirect
@@ -476,10 +472,11 @@ internal class AppleMusicCustomLyricsTarget(
             val translationEligible = settings.customLyricsEnabled && settings.llmLyricsEnabled &&
                 playback?.isSuppressed(id) != true
             val details = currentSong.current()?.takeIf { it.details.appleMusicId == id }?.details
-            if (sourceSelected && raw != null) {
+            val sourceLookupPending = selectionPending || (automaticPending && nativeSelected)
+            if (sourceSelected && raw != null && !sourceLookupPending) {
                 LlmLyricsSourceState.observe(LlmLyricsSource(id, raw, details?.title, details?.artist))
             } else LlmLyricsSourceState.clear(null)
-            val enhanced = if (selectionPending) {
+            val enhanced = if (sourceLookupPending) {
                 llmSession?.pauseForSourceChange(id, raw)
             } else if (sourceSelected && base != null) {
                 llmSession?.onSelected(id)
