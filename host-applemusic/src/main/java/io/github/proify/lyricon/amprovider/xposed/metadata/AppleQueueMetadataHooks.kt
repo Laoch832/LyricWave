@@ -12,6 +12,7 @@ import com.juren233.hyperlyricsenhanced.BuildConfig
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicReference
 
 internal interface AppleQueueMetadataHost {
     fun activePlaybackIdentity(): ActivePlaybackMediaIdentity
@@ -85,8 +86,7 @@ internal class AppleQueueMetadataHooks(
     private val metadataStore: AppleMetadataOverrideStore,
     private val host: AppleQueueMetadataHost,
 ) {
-    @Volatile
-    private var currentNowPlayingRefresh: InAppNowPlayingRefresh? = null
+    private val nowPlayingRefresh = AtomicReference<InAppNowPlayingRefresh?>()
 
     @Volatile
     private var currentDispatcherRefresh: InAppMetadataDispatcherRefresh? = null
@@ -126,7 +126,11 @@ internal class AppleQueueMetadataHooks(
         installQueueAdapter(adapterSubmit, adapterBind)
     }
 
-    fun currentNowPlayingRefresh(): InAppNowPlayingRefresh? = currentNowPlayingRefresh
+    fun currentNowPlayingRefresh(): InAppNowPlayingRefresh? = nowPlayingRefresh.get()
+
+    fun discardNowPlayingRefresh(refresh: InAppNowPlayingRefresh) {
+        nowPlayingRefresh.compareAndSet(refresh, null)
+    }
 
     fun currentDispatcherRefresh(): InAppMetadataDispatcherRefresh? = currentDispatcherRefresh
 
@@ -222,12 +226,6 @@ internal class AppleQueueMetadataHooks(
                 )
                 return@installHook
             }
-            currentNowPlayingRefresh = InAppNowPlayingRefresh(
-                mediaId = mediaId,
-                listener = WeakReference(listener),
-                method = resolved.method,
-                metadata = WeakReference(metadata),
-            )
             host.logMetadataIdentity(
                 event = "in_app_now_playing_capture",
                 identity = host.activePlaybackIdentity(),
@@ -241,6 +239,14 @@ internal class AppleQueueMetadataHooks(
                 preBind = false,
                 priority = AppleInternalCatalogResolver.RequestPriority.VISIBLE,
             )
+        }, after = { chain, _ ->
+            // Refresh only listeners whose original host callback completed successfully.
+            val listener = chain.thisObject ?: return@installHook
+            val metadata = chain.args.firstOrNull() ?: return@installHook
+            val mediaId = host.media3MetadataId(metadata, null, false) ?: return@installHook
+            nowPlayingRefresh.set(InAppNowPlayingRefresh(
+                mediaId, WeakReference(listener), resolved.method, WeakReference(metadata),
+            ))
         })
         ProviderLogger.info(
             "Apple Music App 播放页元数据 Hook 已安装: " +

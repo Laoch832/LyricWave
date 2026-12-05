@@ -11,6 +11,7 @@ import io.github.proify.lyricon.amprovider.xposed.enqueueAction
 import java.util.ArrayDeque
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,6 +37,15 @@ class AppleInAppMetadataRefreshQueueTest {
             assertEquals(1, frameCallbacks.size)
             frameCallbacks.removeFirst().invoke()
         }
+    }
+
+    @Test fun `refresh discards a destroyed view without suppressing unrelated failures`() {
+        val missingView = IllegalStateException().apply {
+            stackTrace = arrayOf(StackTraceElement("NativeFragment", "getViewLifecycleOwner", null, 1))
+        }
+        assertTrue(isDetachedNowPlayingCallback(java.lang.reflect.InvocationTargetException(missingView)))
+        assertFalse(isDetachedNowPlayingCallback(java.lang.reflect.InvocationTargetException(IllegalStateException())))
+        assertFalse(isDetachedNowPlayingCallback(missingView))
     }
 
     @Test

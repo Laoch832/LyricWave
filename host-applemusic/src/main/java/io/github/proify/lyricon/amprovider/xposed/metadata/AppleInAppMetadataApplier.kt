@@ -373,6 +373,8 @@ internal class AppleInAppMetadataApplier(
             var listenerHandled = false
             var callbackTarget = "none"
             var callbackInvocations = 0
+            // A queued refresh can outlive a native now-playing view or a song change.
+            if (listenerRefresh != null && listenerRefresh !== queueMetadataHooks.currentNowPlayingRefresh()) return@post
             listenerRefresh?.let { refresh ->
                 val listener = refresh.listener.get()
                 val metadata = refresh.metadata.get()
@@ -406,6 +408,11 @@ internal class AppleInAppMetadataApplier(
                                 )
                             }
                             .onFailure {
+                                if (isDetachedNowPlayingCallback(it)) {
+                                    queueMetadataHooks.discardNowPlayingRefresh(refresh)
+                                    // Dispatching immediately can replay the same destroyed listener.
+                                    return@post
+                                }
                                 callbackTarget = "listener_failed"
                                 ProviderLogger.error("Apple Music App 播放页元数据刷新失败", it)
                                 AppleSourceSwitchPerformanceDiagnostics.record(
@@ -421,7 +428,7 @@ internal class AppleInAppMetadataApplier(
                 }
             }
             if (!listenerHandled) {
-                dispatcherRefresh?.let { refresh ->
+                dispatcherRefresh?.takeIf { it === queueMetadataHooks.currentDispatcherRefresh() }?.let { refresh ->
                     val dispatcher = refresh.dispatcher.get()
                     val metadata = refresh.metadata.get()
                     if (dispatcher != null && metadata != null &&
@@ -639,4 +646,11 @@ internal class AppleInAppMetadataApplier(
         InAppContainerKind.ARTIST -> artistContainerTarget
         InAppContainerKind.ALBUM -> albumContainerTarget
     }
+}
+
+
+internal fun isDetachedNowPlayingCallback(error: Throwable): Boolean {
+    val cause = (error as? java.lang.reflect.InvocationTargetException)?.targetException
+    return cause is IllegalStateException &&
+        cause.stackTrace.firstOrNull()?.methodName == "getViewLifecycleOwner"
 }

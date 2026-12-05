@@ -583,3 +583,13 @@ Day3（11-11）继续验收完整保存→恢复→编辑→原生中继流程�
 - Apple 签名分包 1614/1622/1624/1626 分别通过 869/862/764/764 项静态契约检查，保留原生回退角色一起检查。旧同号 1614 APK 相对该 profile 有 249 项不匹配，另一个实际签名分包通过；同一版本号和签名不足以验证分包内容一致。小米渠道等同号变体继续待样本，组件初始化以契约为准。
 - 网站工具链另确认并修补两项依赖缺陷。将 `cross-spawn` 固定到 7.1.2，将既有作用域覆盖的 `minimatch` 升到 11.0.10，分别处理 Windows 启动批处理的参数问题及匹配器的转义和复杂度问题。独立列为两项网站维护修复，Android 真机缺陷仍为上述两项。私有 Dependabot 告警详情 API 返回 403，无法将它与本次公开审计逐项对应。[cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [minimatch 转义](https://github.com/advisories/GHSA-c859-jr93-m5j4) · [minimatch 编译时间](https://github.com/advisories/GHSA-cf2h-pxjq-68xw)
 - 隔离构建发现两项 LyricKt Lint 错误。保留 RecyclerView 原生布局调用和追踪，将父类调用放回实际回调。平衡换行使用 Android SDK 对应的 LineBreaker 常量。没有降低 Lint 级别。
+
+### 2026-12-05 09:00 北京时间计划维护
+
+- 延续 12 月 3 日未发布的集成分支 `ee729255`，当时澜音 main 仍为 `42dc4e9a`，最新正式版为 v1.7.18。本轮在隔离分支合入 [上游 e5ed1a70…ae54cd52](https://github.com/Zennmn/AM-plus-plus/compare/e5ed1a7057bf568fbe320fdb675fa1706a162788...ae54cd52183582ae64a01fae172c74ae3be2687b) 的四个提交，连同前轮保留全部 35 个上游提交。上游正式版仍 v1.7.1，最新预发布仍 v1.7.1-lyrics.2。仍未合并的 #154/#165/#166/#168 和澜音草稿 #1 保持原状。
+- 增量检查 UTC 12 月 3 日起的上游 issue 和 PR 讨论。[#167](https://github.com/Zennmn/AM-plus-plus/issues/167) 报告 Apple Music 更新，维护者表示还在考虑玻璃组件，讨论未给出宿主版本号或样本。[#168](https://github.com/Zennmn/AM-plus-plus/pull/168) 的玻璃重做仍是未合并 PR；#157、#160、#162、#164 仍待实际重现或渠道样本。未在上游写入。
+- [公开发行记录](https://apkpure.net/apple-music-app/com.apple.android.music/versions) 可确认的正式版仍为 7.0.3/1626（11 月 21 日，已有 profile）。[Play 测试入口](https://play.google.com/apps/testing/com.apple.android.music) 重定向登录，公开 beta 基线仍是 7.0.0-beta/1613（10 月 30 日）。#167 所指版本、构建号及渠道未核实，无可验证 APK 供新适配。
+- 私有反馈同项目源站鉴权成功。UTC 12 月 3、4、5 日各一页，分别 13、6、0 批，共去重 54 条，新增 50 条。1.7.18/1626 有两条播放页元数据回调访问已销毁视图的 InvocationTargetException / IllegalStateException，以及一条 native=-1、state=1 的 DRM 许可证异常。1.7.16/1626 继续出现 8 条 NoSuchMethodException 和 4 条 DexKit UnsatisfiedLinkError。仅保存匿名汇总。
+- 交付继续采用前轮两项尚未发布的功能。LyricKt 开关连接精确配置、生命周期和原生回退，验收为官方歌词、自定义 TTML、切歌及关闭恢复。系统封面分享验收为 PNG、临时只读 URI、取消后继续预览。Android 真机上的实际挂载、系统接收和网易云面板需验证。
+- 本轮五项可复现缺陷。①自动查词期间有官方歌词却空白，保留官方显示及待定来源的 AI/缓存暂停。②查询命中、失败或取消后缺少唤醒，用补全会话及结果桥测试核对完成通知。③过宽音译溢出和双声部换行对齐错误，复用合并提交中的布局回归测试。④自然换句且目标离屏时瞬移，复用视图回归测试验证连续动画。⑤已销毁播放页的元数据回调仍在排队，核对新回调、只对明确的视图生命周期异常淘汰旧回调。保留前轮底栏竞态、取消保存封面及网站工具链修补；其余新反馈缺少足够证据。
+- 上游自动查词改动与澜音的手动歌词优先级、原生回退和 AI 来源状态冲突，合并时保留手动配置，仅在 LyricKt 直供确实需要等待时延迟发布，并使官方歌词在自动查词期间可见。原生歌词、缓存格式和分享中继保持兼容。
