@@ -595,3 +595,11 @@ Day3（11-11）继续验收完整保存→恢复→编辑→原生中继流程�
 - 上游自动查词改动与澜音的手动歌词优先级、原生回退和 AI 来源状态冲突，合并时保留手动配置，仅在 LyricKt 直供确实需要等待时延迟发布，并使官方歌词在自动查词期间可见。原生歌词、缓存格式和分享中继保持兼容。
 - [隔离 CI](https://github.com/Laoch832/LyricWave/actions/runs/47461477418) 在独立插件样例编译前无法解析 Kotlin serialization 2.4.10。核对 Maven Central 与镜像中的官方 POM 后仅对序列化相关坐标加入该镜像，保留依赖版本，随后重跑测试。Google Play 公开页显示 11 月 20 日更新但不显示构建号，[小米商店](https://app.mi.com/details?id=com.apple.android.music) 显示 7.0.3、11 月 27 日更新但不显示构建号。
 - [首轮 main 网站 CI](https://github.com/Laoch832/LyricWave/actions/runs/47462940836) 发现上游文档整合遗漏两处现有锚点，影响中英文导航。已恢复玻璃场景和原生字体说明锚点，并纠正 LyricKt 启用方式及原生优化默认值。主域反馈接口也完成鉴权复查，仍为三页、19 批、54 条去重记录。
+
+#### 1.7.19 正式交付核验
+
+- [正式源码 5eaab52f6f4fe92ee6aa7d54b74a6986f6a2a934](https://github.com/Laoch832/LyricWave/commit/5eaab52f6f4fe92ee6aa7d54b74a6986f6a2a934) 以 Laoch832/173591322 快进推送 main，版本 1.7.19/151，首次发布 LyricKt 歌词组件和封面系统分享。五项本轮缺陷及前轮积累的底栏、取消保存与网站依赖修补随包交付。没有找到第六项有独立可复现证据的缺陷。
+- [前次 main Android CI](https://github.com/Laoch832/LyricWave/actions/runs/47463185063) 在解析 Kotlin Multiplatform 插件时遇到 Maven Central HTTP 429。将同组 Kotlin 插件、BOM 和运行时依赖纳入同一官方 Central 镜像范围，保留其他依赖的来源和版本。最终提交的 [Android CI](https://github.com/Laoch832/LyricWave/actions/runs/47463500295) 通过全量单测、Lint、Debug/Release 构建和固定签名，同 SHA 的 [网站 CI](https://github.com/Laoch832/LyricWave/actions/runs/47463546668) 与 Vercel 状态通过。另通过本地核心、宿主、歌词及分享定向测试，架构、精确配置、工作流语法和 36 项 Python 检查。
+- [正式发布工作流](https://github.com/Laoch832/LyricWave/actions/runs/47464518927) 的四个作业均成功，签名归档上传、发布作业下载及 GitHub Artifact API 的 SHA-256 均为 `f1f89eb5f76469735830b02b145610dd52024f00e7733b9866a842656277e578`。此环境无法直接下载 Actions 归档，来源由同次工作流的归档摘要、构建元数据及公开 APK 签名交叉核对。
+- [Release v1.7.19](https://github.com/Laoch832/LyricWave/releases/tag/v1.7.19) 已设为最新正式版，作者 Laoch832/173591322，`draft=false`、`prerelease=false`，标签及目标提交均指向上述 SHA。签名 APK、SHA256SUMS.txt、SIGNATURE.txt、build-metadata.json、client-update.json 五项附件已实际下载，并与 GitHub 逐项记录的摘要吻合。APK 为 12674177 bytes，SHA-256 为 `7e788e6a9a0c1734d5587244f4acb20a8cb8f0902737139932a9e4f7c27ceb2d`，签名有效，证书 SHA-256 为原固定值 `4ec2f441139585083e476b596a503db7e6c459ec1ca1d9bcf59d815b6981da53`。
+- [客户端更新源站](https://originlw.canz-monkey.cn/api/v1/client-update) 核对了正式版本、源码、更新说明、资产名和 SHA-256，APK 实包也确认模块身份、版本和两项功能代码。无 Android 真机，LyricKt 挂载与回退、系统分享接收端、网易云面板、DRM 偶发无声和宿主渠道差异仍待真机验收。本段为发布后记账。
