@@ -10,6 +10,7 @@ import io.github.proify.lyricon.amprovider.xposed.MetadataFrameScheduler
 import io.github.proify.lyricon.amprovider.xposed.enqueueAction
 import java.util.ArrayDeque
 import java.util.concurrent.atomic.AtomicInteger
+import io.github.proify.lyricon.amprovider.xposed.isDetachedNowPlayingCallback
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
