@@ -199,7 +199,7 @@ Fragment view 重建、配置变化与 controller 销毁分别关闭会话。状
   └─ 原生交付 → 同文档索引准备、结果容器保存并发布 → 原生安装确认
 ```
 
-直供交付复用同一选择和身份校验，显示成功以独立视图实际挂载为准。优先词源仍在准备时，直供路径可暂缓当前页面的空或非空原生安装，保留宿主结果供回退。下述指针、索引及安装确认规则适用于原生交付。直供的完整契约见[独立歌词视图](#lyrics-component)。
+直供交付复用同一选择和身份校验，显示成功以独立视图实际挂载为准。自动查词期间已有官方歌词时先显示；显式选择的来源仍在准备，或当前没有官方歌词时，直供路径可以暂缓安装。宿主结果保留供回退。下述指针、索引及安装确认规则适用于原生交付。直供的完整契约见[独立歌词视图](#lyrics-component)。
 
 结果容器与发布实现、索引重建、身份读取、原生安装和 item 更新都须按当前包确认。Hook 声明在真正实现发布逻辑的 LiveData 基类，避免短转发方法被 ART 内联；`resultSet` / `resultPost` 使用同一精确基类，所有回调先按容器实例过滤。`pointerScript` 要核对原始返回类型：`setScript(String)` 的现有协议返回 boolean，调用方忽略返回值不意味着描述符是 void。
 
@@ -482,7 +482,7 @@ CJK 辉光使用 `trim` 原文去除 Unicode 标点 `\p{P}` 后的副本判断�
 
 #### 旧版跨行歌词扫光
 
-**生效与接缝。** 设置 `ModuleSettings.lyricEffectsOptimizationEnabled`（配置键 `lyric_effects_optimization_enabled`）是歌词效果优化的共用开关。缺键默认开启，沿用已保存的设置值，更改后重启宿主生效。关闭时 `LyricsParserFeature`、`LyricWrapSweepFeature` 与 `LyricBackgroundHighlightFeature` 都返回 `DISABLED`，不启动 `lyricRepairs`；自定义歌词开启时仍可安装同一解析 Hook 供观察，但 before 不执行修复。开启后，`lyricRepairs` 按 旧版共享安装组 的规则汇总状态；跨行扫光与活动行高亮仍分别按精确 profile 的 `lyricWrapSweep` 与 `lyricBackgroundHighlight` 契约安装和核对，各自报告支持、降级或失败。任一子项不可用不阻止其他子项或撤销其安装。跨行扫光的 `LyricWrapSweepTarget` 使用能力键 `FEATURE_LYRIC_WRAP_SWEEP`，不新增独立设置。CJK 辉光开关只控制 CJK 辉光。
+**生效与接缝。** 设置 `ModuleSettings.lyricEffectsOptimizationEnabled`（配置键 `lyric_effects_optimization_enabled`）是歌词效果优化的共用开关。缺键默认关闭，沿用已保存的设置值，更改后重启宿主生效。关闭时 `LyricsParserFeature`、`LyricWrapSweepFeature` 与 `LyricBackgroundHighlightFeature` 都返回 `DISABLED`，不启动 `lyricRepairs`；自定义歌词开启时仍可安装同一解析 Hook 供观察，但 before 不执行修复。开启后，`lyricRepairs` 按 旧版共享安装组 的规则汇总状态；跨行扫光与活动行高亮仍分别按精确 profile 的 `lyricWrapSweep` 与 `lyricBackgroundHighlight` 契约安装和核对，各自报告支持、降级或失败。任一子项不可用不阻止其他子项或撤销其安装。跨行扫光的 `LyricWrapSweepTarget` 使用能力键 `FEATURE_LYRIC_WRAP_SWEEP`，不新增独立设置。CJK 辉光开关只控制 CJK 辉光。
 
 入口为 [LyricWrapSweepContract](../host-applemusic/src/main/java/dev/amenhancer/module/hook/LyricWrapSweepContract.kt)、[Geometry](../host-applemusic/src/main/java/dev/amenhancer/module/hook/LyricWrapSweepGeometry.kt)、[AppleMusicLyricWrapSweepTarget](../host-applemusic/src/main/java/dev/amenhancer/module/hook/AppleMusicLyricWrapSweepTarget.kt) 和 core 的 [LyricWrapSweepPolicy](../core/src/main/kotlin/dev/amenhancer/module/hook/LyricWrapSweepPolicy.kt)。Contract 的必需清单与关系校验是协议依据，不另写混淆名或支持版本表。
 
@@ -575,11 +575,27 @@ staticMask 同时用于未来行初始化和已唱恢复，不能因它被调用
 
 整行音译不使用该容器；方向相反时，原生在测量后把词对拆成两轨分别排列。移植时核对资源回调、两层容器及分片结构，以及扫光是否在布局后读取视图位置。未确认前不继承声明。
 
+<a id="lyrics-typeface"></a>
+
+### 5.7 歌词字体与显示协作
+
+**宿主接缝。** `AppleMusicLyricsTypefaceTarget` 与 `LyricsTypefaceSession` 复用同一资源/安装会话，核对普通行、逐字行、资源行与重建后的绑定。Credits 与三点语义由 `LyricCreditsRowResourceHook` 接入，Fragment 右栏宽度和度量走该页面族歌词 runtime，不借用模糊成功状态。
+
+**通用维护。** TTF/OTF 后台加载、暂时失败重试、行词一致及原字体恢复保持既有字体业务；区分 Hook 安装与字体真正就绪。字体、翻译、发音、模糊、CJK 和跨行均沿原生订阅与绑定协作，布局/字体变化触发对应几何失效，关闭仅释放仍拥有属性。
+
+**歌词发音。** 仅在声明 `lyricPronunciation` 的精确生产 profile 显示独立选项。`lyrics_pronunciation_enabled` 默认开启，重启宿主后生效；关闭时不安装请求或显示 Hook。该设置独立于“歌词效果优化”和 AM 原生的发音显示偏好。
+
+若声明了 `requestLyrics`，所有界面语言均在原生在线歌词请求的 `l[script]` 中去重追加 `en-Latn`，保留原脚本顺序、`l[lyrics]` 和离线路径；实际返回的轨道以服务响应为准。
+
+显示时优先采用原生 `matchToSystemLyricsScript`；未匹配时从已有轨道选 `Latn`。仅 `zh`/`yue`/`ja`/`ko` 界面在缺少 `Latn` 时回退到首个非空轨道，并在当前曲目确有发音数据时放宽同语言短路。保持原调用线程和 `SongInfo` 原生身份约束，复用 `setPronunciation`、菜单和渲染，保留翻译选择及用户偏好。未声明或契约解析/安装失败时保留原逻辑；不生成发音或改写 TTML。
+
+[人工场景](feature-preservation.md#lyrics-typeface)
+
 <a id="lyrics-component"></a>
 
 ### 5.7 正式版独立歌词视图
 
-7.0 正式版的精确档案声明 `lyricsComponent` 时，宿主启动默认安装独立视图。设置页和安装入口都使用档案的 `supportsLyricsComponent` 资格。已登记的构建是 1614、1622、1624、1626。挂载依赖其生命周期与布局角色。组件安装时解析 `lyricsComponentPresentation` 并注册歌词菜单，自定义歌词直供还要求 `lyricsDirectEntry`。注解菜单接入失败时，组件仍可显示官方 TTML，使用宿主的菜单及开关状态。直供不可用时恢复原始歌词文档，组件无法呈现时恢复 Apple Music 原生列表。
+7.0 正式版的精确档案声明 `lyricsComponent` 时，仅在用户开启 LyricKt 后于宿主启动时安装独立视图。设置页和安装入口都使用档案的 `supportsLyricsComponent` 资格。已登记的构建是 1614、1622、1624、1626。挂载依赖其生命周期与布局角色。组件安装时解析 `lyricsComponentPresentation` 并注册歌词菜单，自定义歌词直供还要求 `lyricsDirectEntry`。注解菜单接入失败时，组件仍可显示官方 TTML，使用宿主的菜单及开关状态。直供不可用时恢复原始歌词文档，组件无法呈现时恢复 Apple Music 原生列表。
 
 适配 `lyricsComponentPresentation` 时，核对注解可用性、宿主持久偏好和空态的读写。`finishLoading` 须结束当前 Fragment 的加载并取消已排队的显示消息，`showLoading` 与 `loadingFragment` 须能识别迟到回调的实际 Fragment。适配 `lyricsDirectEntry` 时，分别核对播放器按钮绑定与刷新、歌词栏可用性和当前歌曲归属。若点击类复用多个动作，例如 1614 的 `ab.e`，档案须声明整数分支字段及歌词动作值。成员与类型须命中当前构建，证据按[清单](host-adaptation-checklist.md#lyrics-component-checks)登记。
 
